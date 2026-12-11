@@ -581,7 +581,7 @@ export default function VendorProductFormPage() {
       <form
         onSubmit={handleSubmit}
         className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 bg-card border border-border/60 rounded-2xl p-6 space-y-6 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+        <div className="lg:col-span-7 bg-card border border-border/60 rounded-2xl p-6 space-y-6 shadow-soft">
           {currentStep === 1 && (
             <div className="space-y-5 animate-in fade-in duration-200">
               <div className="space-y-2">
@@ -1311,7 +1311,7 @@ export default function VendorProductFormPage() {
           />
         </div>
         <div className="lg:col-span-5 space-y-4 select-none">
-          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)] sticky top-6">
+          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft sticky top-6">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Live Preview

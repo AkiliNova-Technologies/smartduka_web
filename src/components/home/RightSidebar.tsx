@@ -61,7 +61,7 @@ export function RightSidebar() {
       <div className="sticky top-6 space-y-6">
         
         {/* COMPONENT 1: MY CART PANEL */}
-        <div className="bg-card text-card-foreground rounded-[24px] border border-border/60 p-5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col">
+        <div className="bg-card text-card-foreground rounded-2xl border border-border/60 p-5 shadow-soft dark:shadow-none flex flex-col">
           <div className="flex justify-between items-center mb-4 border-b border-border pb-4">
             <h4 className="text-base font-bold text-zinc-900 dark:text-zinc-50 tracking-tight">
               My Cart
@@ -187,7 +187,7 @@ export function RightSidebar() {
         </div>
 
         {/* COMPONENT 4: WHATSAPP COMMUNITY JOIN TRIGGER */}
-        <div className="bg-zinc-900 dark:bg-zinc-900/40 rounded-[24px] p-6 md:p-8 flex flex-col items-start justify-between gap-6 relative overflow-hidden border border-zinc-800/80 dark:border-zinc-800/60">
+        <div className="bg-zinc-900 dark:bg-zinc-900/40 rounded-2xl p-6 md:p-8 flex flex-col items-start justify-between gap-6 relative overflow-hidden border border-zinc-800/80 dark:border-zinc-800/60">
           <div className="absolute right-0 top-0 w-80 h-80 bg-primary/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
 
           <div className="relative z-10 text-left space-y-1.5 flex-1">

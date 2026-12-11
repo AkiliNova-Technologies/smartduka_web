@@ -23,7 +23,7 @@ export function DataTable<TData, TValue>(props: DataTableProps<TData, TValue>) {
 
 function DataTableShell() {
   return (
-    <div aria-busy="true" aria-label="Loading table" className="min-h-44 w-full rounded-[24px] border border-border/60 bg-card p-5">
+    <div aria-busy="true" aria-label="Loading table" className="min-h-44 w-full rounded-2xl border border-border/60 bg-card p-5">
       <div className="h-5 w-36 rounded bg-muted" />
       <div className="mt-5 h-28 rounded-xl border border-border/60 bg-muted/30" />
     </div>

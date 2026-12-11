@@ -335,7 +335,7 @@ export function DataTableRuntime<TData, TValue>({
   return (
     <div
       className={cn(
-        "flex min-w-0 w-full flex-col gap-5 rounded-[24px] border border-border/60 bg-card p-5 text-card-foreground shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]",
+        "flex min-w-0 w-full flex-col gap-5 rounded-2xl border border-border/60 bg-card p-5 text-card-foreground shadow-soft",
         className,
       )}>
       {enabled.toolbar &&

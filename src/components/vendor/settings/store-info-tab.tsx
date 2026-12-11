@@ -63,7 +63,7 @@ export function StoreInfoTab({ profile }: StoreInfoTabProps) {
   };
 
   return (
-    <div className="bg-card text-card-foreground border border-border/60 rounded-2xl shadow-[0_16px_40px_-12px_rgba(0,0,0,0.03)] dark:shadow-none overflow-hidden animate-in fade-in-50 duration-200">
+    <div className="bg-card text-card-foreground border border-border/60 rounded-2xl shadow-soft dark:shadow-none overflow-hidden animate-in fade-in-50 duration-200">
       <div className="p-6 border-b border-border/60 bg-muted/30">
         <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
           Store Information

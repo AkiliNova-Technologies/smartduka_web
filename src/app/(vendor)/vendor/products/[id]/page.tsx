@@ -292,7 +292,7 @@ export default function VendorProductPreviewPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-4 space-y-4">
-          <div className="bg-card border border-border/60 rounded-2xl p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+          <div className="bg-card border border-border/60 rounded-2xl p-4 shadow-soft">
             <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-muted border border-border/40">
               <MediaImage
                 src={displayedImage}
@@ -387,7 +387,7 @@ export default function VendorProductPreviewPage() {
         </div>
 
         <div className="lg:col-span-8 space-y-4">
-          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft">
             <div className="space-y-1">
               <span className="text-[10px] font-bold text-primary bg-primary/5 px-2 py-0.5 rounded-md uppercase tracking-wider inline-block">
                 {brand}
@@ -467,7 +467,7 @@ export default function VendorProductPreviewPage() {
           </div>
 
           {productVariants.length > 0 && (
-            <section className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+            <section className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft">
               <div>
                 <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Variant inventory
@@ -496,7 +496,7 @@ export default function VendorProductPreviewPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+            <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft">
               <div className="flex items-center gap-2">
                 <Ruler className="w-4 h-4 text-muted-foreground" />
                 <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -542,7 +542,7 @@ export default function VendorProductPreviewPage() {
               )}
             </div>
 
-            <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+            <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-muted-foreground" />
                 <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -575,7 +575,7 @@ export default function VendorProductPreviewPage() {
             </div>
           </div>
 
-          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.02)]">
+          <div className="bg-card border border-border/60 rounded-2xl p-5 space-y-4 shadow-soft">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-muted-foreground" />
