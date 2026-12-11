@@ -14,13 +14,18 @@ import { DataTableStatusFilter } from "@/components/data-table-status-filter";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { Button } from "@/components/ui/button";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import { StatusBadge } from "@/components/marketplace/status-badge";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import {
   Select,
   SelectContent,
@@ -299,66 +304,60 @@ function RevenueDetailsSheet({
       : row.status === "REVIEW_REQUIRED"
         ? "This revenue order requires review."
         : null;
-  const detail = (title: string, items: [string, string][]) => (
-    <section>
-      <h3 className="font-medium">{title}</h3>
-      <dl className="mt-3 space-y-3">
-        {items.map(([term, value]) => (
-          <div
-            key={term}
-            className="flex items-start justify-between gap-4 text-sm">
-            <dt className="text-muted-foreground">{term}</dt>
-            <dd className="text-right font-medium break-all">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
   const resource = !row
     ? "—"
     : row.type === "PRODUCT_PROMOTION"
-      ? `Product promotion campaign${row.campaign?.productName ? `: ${row.campaign.productName}` : ""}`
+      ? `Product promotion${row.campaign?.productName ? `: ${row.campaign.productName}` : ""}`
       : row.type === "SHOP_PROMOTION"
         ? "Shop promotion campaign"
         : "Subscription";
+  const credit = row ? Number(row.creditApplied) : 0;
   return (
-    <Sheet open={!!row} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Revenue order details</SheetTitle>
-          <SheetDescription>{row?.id.slice(0, 8)}</SheetDescription>
-        </SheetHeader>
-        {row && (
-          <div className="space-y-6 px-4 pb-6">
-            {warning && (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-100">
-                {warning}
-              </div>
-            )}
-            {detail("Summary", [
-              ["Revenue order", row.id],
-              ["Vendor", row.vendor],
-              ["Shop", row.vendor],
-              ["Service type", label(row.type)],
-              ["Payment status", paymentLabel(row)],
-            ])}
-            {detail("Commercial breakdown", [
-              ["Service value", money(row.serviceValue)],
-              ["Promotional credit applied", money(row.creditApplied)],
-              ["Cash collected", money(row.cashAmount)],
-            ])}
-            {detail("Related resource", [["Resource", resource]])}
-            {detail("Payment details", [
-              ["Provider", row.payment ? label(row.payment.provider) : "—"],
-              ["Payment status", paymentLabel(row)],
-              ["Masked provider reference", row.payment?.reference ?? "—"],
-              ["Last reconciliation/check", date(row.payment?.lastChecked)],
-              ["Created", date(row.createdAt)],
-              ["Updated", date(row.updatedAt)],
-            ])}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <DetailSheet open={!!row} onOpenChange={onOpenChange}>
+      <DetailSheetHeader
+        eyebrow="Revenue order"
+        title={row ? `${label(row.type)} · ${row.vendor}` : ""}
+        description={row ? <span className="font-mono text-xs">{row.id}</span> : undefined}
+        badges={row && <StatusBadge status={row.payment?.status ?? row.status} label={paymentLabel(row)} />}
+      />
+      {row && (
+        <DetailSheetBody>
+          <DetailHero
+            label="Cash collected"
+            value={money(row.cashAmount)}
+            meta={credit > 0 ? <>{money(row.serviceValue)} service value, less {money(row.creditApplied)} promotional credit</> : <>Service value {money(row.serviceValue)}</>}
+          />
+          {warning && <DetailCallout tone={row.payment?.status === "REVERSED" ? "danger" : "warning"}>{warning}</DetailCallout>}
+          <DetailSection title="Order">
+            <DetailList>
+              <DetailItem label="Vendor">{row.vendor}</DetailItem>
+              <DetailItem label="Service">{label(row.type)}</DetailItem>
+              <DetailItem label="Related resource">{resource}</DetailItem>
+              {row.campaign && <DetailItem label="Campaign status"><StatusBadge status={row.campaign.status} /></DetailItem>}
+            </DetailList>
+          </DetailSection>
+          <DetailSection title="Commercial breakdown">
+            <DetailList>
+              <DetailItem label="Service value">{money(row.serviceValue)}</DetailItem>
+              <DetailItem label="Promotional credit applied">{credit > 0 ? `− ${money(row.creditApplied)}` : money(0)}</DetailItem>
+              <DetailItem label={<span className="font-medium text-foreground">Cash collected</span>}>{money(row.cashAmount)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+          <DetailSection title="Payment">
+            <DetailList>
+              <DetailItem label="Provider">{row.payment ? label(row.payment.provider) : null}</DetailItem>
+              <DetailItem label="Status">{paymentLabel(row)}</DetailItem>
+              <DetailItem label="Masked provider reference" mono copyValue={row.payment?.reference}>{row.payment?.reference}</DetailItem>
+              <DetailItem label="Last checked">{date(row.payment?.lastChecked)}</DetailItem>
+              <DetailItem label="Created">{date(row.createdAt)}</DetailItem>
+              <DetailItem label="Updated">{date(row.updatedAt)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+        </DetailSheetBody>
+      )}
+      <DetailSheetFooter>
+        <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+      </DetailSheetFooter>
+    </DetailSheet>
   );
 }

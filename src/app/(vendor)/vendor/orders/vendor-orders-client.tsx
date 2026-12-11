@@ -17,12 +17,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailLineItems,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import { DataTableStatusFilter } from "@/components/data-table-status-filter";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 import { useVendor } from "@/hooks/use-vendor";
@@ -249,117 +254,97 @@ export default function VendorOrdersPage({ initialData }: { initialData: VendorO
           updateQuery({ pageSize: String(nextPageSize), page: "1" })
         }
       />
-      <Sheet
+      <DetailSheet
         open={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}>
         {selected && (
-          <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-            <SheetHeader>
-              <SheetTitle>Order {selected.subOrderNumber}</SheetTitle>
-              <SheetDescription>
-                Fulfilment details for your shop only.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="space-y-6 px-4 pb-6 text-sm">
-              <section>
-                <h2 className="font-semibold">Order summary</h2>
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <Detail
-                    label="Placed"
-                    value={new Date(selected.createdAt).toLocaleDateString(
-                      "en-UG",
-                      { dateStyle: "medium" },
-                    )}
+          <>
+            <DetailSheetHeader
+              eyebrow="Order"
+              title={selected.subOrderNumber}
+              description={`Placed ${new Date(selected.createdAt).toLocaleDateString("en-UG", { dateStyle: "medium" })} · fulfilment details for your shop only`}
+              badges={
+                <>
+                  <StatusBadge status={selected.status} />
+                  <StatusBadge
+                    status={selected.paymentStatus}
+                    label={selected.paymentStatus === "COMPLETED" ? "Payment confirmed" : `Payment ${label(selected.paymentStatus.toLowerCase()).toLowerCase()}`}
                   />
-                  <Detail
-                    label="Payment"
-                    value={
-                      selected.paymentStatus === "COMPLETED"
-                        ? "Payment confirmed"
-                        : `Payment ${label(selected.paymentStatus).toLowerCase()}`
-                    }
-                  />
-                  <Detail label="Order status" value={label(selected.status)} />
-                  <Detail label="Fulfilment" value={selected.fulfillmentMethod === "DELIVERY" ? "Delivery" : "Customer pickup"} />
-                  <Detail label="Fulfilment status" value={label(selected.fulfillmentStatus)} />
-                  <Detail label="Fulfilment fee" value={money(selected.fulfillmentFee)} />
-                  <Detail
-                    label="Your total"
-                    value={money(selected.vendorTotal)}
-                  />
-                </div>
-              </section>
-              <section>
-                <h2 className="font-semibold">Items</h2>
-                <div className="mt-3 divide-y rounded-xl border">
-                  {selected.items.map((item, index) => (
-                    <div
-                      key={`${item.name}-${index}`}
-                      className="flex justify-between gap-3 p-3">
-                      <div className="min-w-0">
-                        <p className="font-medium">{item.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.quantity} × {money(item.price)}
-                        </p>
-                      </div>
-                      <p className="shrink-0 font-medium tabular-nums">
-                        {money(item.total)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section>
-                <h2 className="font-semibold">{selected.fulfillmentMethod === "DELIVERY" ? "Customer & delivery" : "Customer & pickup"}</h2>
-                <div className="mt-3 space-y-2 rounded-xl border p-3">
-                  <p>{selected.customerName}</p>
-                  <p>{selected.customerPhone}</p>
-                  {selected.fulfillmentMethod === "DELIVERY" ? <p className="text-muted-foreground">Deliver to: {selected.deliveryAddress}</p> : <><p className="font-medium">{selected.branchName ?? "Pickup branch"}</p><p className="text-muted-foreground">Collect from: {selected.pickupLocation}</p>{selected.pickupDirections && <p className="text-muted-foreground">Directions: {selected.pickupDirections}</p>}{selected.pickupInstructions && <p className="text-muted-foreground">Instructions: {selected.pickupInstructions}</p>}</>}
-                  {selected.notes && (
-                    <p className="border-t pt-2 text-muted-foreground">
-                      Note: {selected.notes}
-                    </p>
-                  )}
-                </div>
-              </section>
-              {(selected.issues.returns.length ||
-                selected.issues.refunds.length ||
-                selected.issues.disputes.length) > 0 && (
-                <section>
-                  <h2 className="font-semibold">Customer issues</h2>
-                  <div className="mt-3 space-y-2 rounded-xl border p-3 text-xs">
-                    {selected.issues.returns.map((status, index) => (
-                      <p key={`return-${index}`}>
-                        Return {label(status).toLowerCase()}
-                      </p>
-                    ))}
-                    {selected.issues.refunds.map((status, index) => (
-                      <p key={`refund-${index}`}>
-                        Refund {label(status).toLowerCase()}
-                      </p>
-                    ))}
-                    {selected.issues.disputes.map((status, index) => (
-                      <p key={`dispute-${index}`}>
-                        Dispute {label(status).toLowerCase()}
-                      </p>
-                    ))}
-                  </div>
-                </section>
+                </>
+              }
+            />
+            <DetailSheetBody>
+              <DetailHero
+                label="Your total"
+                value={money(selected.vendorTotal)}
+                meta={<>{selected.fulfillmentMethod === "DELIVERY" ? "Delivery" : "Customer pickup"} · Fulfilment fee {money(selected.fulfillmentFee)}</>}
+              />
+              {selected.paymentStatus !== "COMPLETED" && !["CANCELLED", "REFUNDED", "DELIVERED"].includes(selected.status) && (
+                <DetailCallout tone="warning" title="Payment not confirmed yet">
+                  Fulfilment actions unlock once Mezora confirms the payment. Don&apos;t hand over or ship this order before then.
+                </DetailCallout>
               )}
-              <section className="flex flex-wrap gap-2">
-                {selected.allowedActions.map((action) => (
+              {(selected.issues.returns.length || selected.issues.refunds.length || selected.issues.disputes.length) > 0 && (
+                <DetailCallout tone="warning" title="Customer issues on this order">
+                  <ul className="space-y-0.5">
+                    {selected.issues.returns.map((status, index) => <li key={`return-${index}`}>Return {label(status.toLowerCase()).toLowerCase()}</li>)}
+                    {selected.issues.refunds.map((status, index) => <li key={`refund-${index}`}>Refund {label(status.toLowerCase()).toLowerCase()}</li>)}
+                    {selected.issues.disputes.map((status, index) => <li key={`dispute-${index}`}>Dispute {label(status.toLowerCase()).toLowerCase()}</li>)}
+                  </ul>
+                </DetailCallout>
+              )}
+              <DetailSection title="Items">
+                <DetailLineItems
+                  items={selected.items.map((item, index) => ({
+                    key: `${item.name}-${index}`,
+                    name: item.name,
+                    meta: <>{item.quantity} × {money(item.price)}</>,
+                    amount: money(item.total),
+                  }))}
+                  summary={[
+                    { label: "Fulfilment fee", amount: money(selected.fulfillmentFee) },
+                    { label: "Your total", amount: money(selected.vendorTotal), emphasis: true },
+                  ]}
+                />
+              </DetailSection>
+              <DetailSection title={selected.fulfillmentMethod === "DELIVERY" ? "Customer & delivery" : "Customer & pickup"}>
+                <DetailList>
+                  <DetailItem label="Customer">{selected.customerName}</DetailItem>
+                  <DetailItem label="Phone" copyValue={selected.customerPhone || null}>{selected.customerPhone}</DetailItem>
+                  <DetailItem label="Fulfilment status"><StatusBadge status={selected.fulfillmentStatus} /></DetailItem>
+                  {selected.fulfillmentMethod === "DELIVERY" ? (
+                    <DetailItem label="Deliver to" stacked>{selected.deliveryAddress}</DetailItem>
+                  ) : (
+                    <>
+                      <DetailItem label="Pickup branch">{selected.branchName ?? "Pickup branch"}</DetailItem>
+                      <DetailItem label="Collect from" stacked>{selected.pickupLocation}</DetailItem>
+                      {selected.pickupDirections && <DetailItem label="Directions" stacked>{selected.pickupDirections}</DetailItem>}
+                      {selected.pickupInstructions && <DetailItem label="Instructions" stacked>{selected.pickupInstructions}</DetailItem>}
+                    </>
+                  )}
+                  {selected.notes && <DetailItem label="Customer note" stacked>{selected.notes}</DetailItem>}
+                </DetailList>
+              </DetailSection>
+            </DetailSheetBody>
+            <DetailSheetFooter>
+              {selected.allowedActions.length === 0 ? (
+                <Button variant="outline" onClick={() => setSelected(null)}>Close</Button>
+              ) : (
+                selected.allowedActions.map((action, index) => (
                   <Button
                     key={action.status}
+                    // The last action is the forward step; any before it are secondary.
+                    variant={index === selected.allowedActions.length - 1 ? "default" : "outline"}
                     disabled={updating === selected.id}
                     onClick={() => requestTransition(selected, action)}>
                     {updating === selected.id ? "Updating…" : action.label}
                   </Button>
-                ))}
-              </section>
-            </div>
-          </SheetContent>
+                ))
+              )}
+            </DetailSheetFooter>
+          </>
         )}
-      </Sheet>
+      </DetailSheet>
       <AlertDialog
         open={Boolean(pendingDelivery)}
         onOpenChange={(open) => {
@@ -407,12 +392,4 @@ export default function VendorOrdersPage({ initialData }: { initialData: VendorO
 }
 function Status({ value }: { value: string }) {
   return <StatusBadge status={value} />;
-}
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 font-medium">{value}</p>
-    </div>
-  );
 }

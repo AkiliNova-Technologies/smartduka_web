@@ -25,12 +25,15 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTable } from "@/components/data-table";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -413,314 +416,194 @@ export default function AdminVendorsPage() {
       />
 
       {/* Detail Sheet with Documents */}
-      <Sheet
+      <DetailSheet
+        size="xl"
         open={!!selectedApp}
         onOpenChange={(open) => !open && closeDetails()}>
         {selectedApp && (
-          <SheetContent
-            side="right"
-            className="w-full sm:max-w-md bg-card border-l border-border/60 p-6 overflow-y-auto">
-            <SheetHeader className="text-left px-0">
-              <SheetTitle className="text-base font-medium">
-                {selectedApp.storeName}
-              </SheetTitle>
-              <SheetDescription className="text-xs font-mono text-muted-foreground">
-                Application ID: {selectedApp.id}
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="space-y-5 mt-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Status</span>
-                <StatusBadge status={selectedApp.status} />
-              </div>
+          <>
+            <DetailSheetHeader
+              eyebrow="Store"
+              title={selectedApp.storeName}
+              description={<span className="font-mono text-xs">{selectedApp.id}</span>}
+              badges={
+                <>
+                  <StatusBadge status={selectedApp.status} />
+                  {verification.data && <ShopVerificationStatusBadge status={verification.data.verificationStatus} />}
+                </>
+              }
+            />
+            <DetailSheetBody>
               {selectedApp.moderationReason && (
-                <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
-                  <p className="font-semibold text-foreground">
-                    Moderation reason
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                    {selectedApp.moderationReason}
-                  </p>
-                </div>
+                <DetailCallout tone="warning" title="Moderation reason">
+                  <span className="whitespace-pre-wrap">{selectedApp.moderationReason}</span>
+                </DetailCallout>
               )}
-
-              <div className="border-t border-border/40 pt-4 space-y-3">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Owner
-                </h4>
-                <p className="text-sm font-medium">{selectedApp.userName}</p>
-                <div className="space-y-2 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-3 h-3" />
-                    {selectedApp.userEmail}
-                  </div>
-                  {selectedApp.businessPhone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-3 h-3" />
-                      {selectedApp.businessPhone}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="border-t border-border/40 pt-4 space-y-3">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Business Details
-                </h4>
-                <div className="space-y-2 text-xs text-muted-foreground">
-                  <p>
-                    <strong className="text-foreground">Type:</strong>{" "}
-                    {selectedApp.businessType}
-                  </p>
-                  <p>
-                    <strong className="text-foreground">Slug:</strong>{" "}
-                    {selectedApp.storeSlug}
-                  </p>
-                  <div className="flex items-start gap-1">
-                    <strong className="text-foreground">Location:</strong>{" "}
+              <DetailSection title="Owner">
+                <DetailList>
+                  <DetailItem label="Name">{selectedApp.userName}</DetailItem>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Mail className="size-3.5" />Email</span>} copyValue={selectedApp.userEmail}>{selectedApp.userEmail}</DetailItem>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Phone className="size-3.5" />Business phone</span>} copyValue={selectedApp.businessPhone || null}>{selectedApp.businessPhone}</DetailItem>
+                </DetailList>
+              </DetailSection>
+              <DetailSection title="Business">
+                <DetailList>
+                  <DetailItem label="Type">{selectedApp.businessType}</DetailItem>
+                  <DetailItem label="Store URL" mono>/{selectedApp.storeSlug}</DetailItem>
+                  <DetailItem label="Location" stacked>
                     {selectedApp.streetAddress}, {selectedApp.city}
                     {selectedApp.district ? `, ${selectedApp.district}` : ""}
-                  </div>
-                  <p>
-                    <strong className="text-foreground">Physical Store:</strong>{" "}
-                    {selectedApp.hasPhysicalStore ? "Yes" : "No"}
-                  </p>
-                </div>
-              </div>
+                  </DetailItem>
+                  <DetailItem label="Physical store">{selectedApp.hasPhysicalStore ? "Yes" : "No"}</DetailItem>
+                </DetailList>
+              </DetailSection>
 
-              {/* Documents & Verification Section */}
-              <div className="border-t border-border/40 pt-4 space-y-3">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5" />
-                  Documents &amp; Verification
-                </h4>
-                {verification.loading && (
-                  <Skeleton className="h-28 rounded-xl" />
-                )}
+              <DetailSection
+                title="Documents & verification"
+                action={verification.data?.applications[0] && (
+                  <Link
+                    href={`/admin/verifications/${verification.data.applications[0].id}`}
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    Open latest application <ExternalLink className="size-3" />
+                  </Link>
+                )}>
                 {verification.error && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {verification.error}
-                  </p>
+                  <DetailCallout tone="danger">{verification.error}</DetailCallout>
                 )}
-                {verification.data && (
-                  <div className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/20 p-3">
-                    <div>
-                      <p className="text-xs font-medium">Shop verification</p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        {verification.data.applications.length} application
-                        {verification.data.applications.length === 1 ? "" : "s"}{" "}
-                        on record
-                      </p>
-                    </div>
-                    <ShopVerificationStatusBadge
-                      status={verification.data.verificationStatus}
-                    />
-                  </div>
-                )}
-                {verification.loading && (
-                  <div className="space-y-2" aria-hidden="true">
+                {verification.loading ? (
+                  <div className="space-y-2" aria-busy="true" aria-label="Loading documents">
                     {Array.from({ length: 2 }).map((_, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-3 rounded-xl border border-border/40 bg-card p-3">
+                      <div key={index} className="flex items-center gap-3 rounded-xl border p-3">
                         <Skeleton className="size-9 shrink-0 rounded-lg" />
                         <div className="flex-1 space-y-1.5">
                           <Skeleton className="h-3 w-2/3" />
-                          <Skeleton className="h-2.5 w-1/3" />
                           <Skeleton className="h-2.5 w-1/2" />
                         </div>
-                        <Skeleton className="size-7 shrink-0 rounded-lg" />
                       </div>
                     ))}
                   </div>
-                )}
-                {verification.data?.applications[0] && (
-                  <Link
-                    href={`/admin/verifications/${verification.data.applications[0].id}`}
-                    className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs font-medium text-primary hover:bg-primary/10">
-                    Open latest verification application{" "}
-                    <ExternalLink className="size-3.5" />
-                  </Link>
-                )}
-                {!verification.loading && verification.data?.documents.length ? (
-                  <div className="space-y-2">
+                ) : verification.data?.documents.length ? (
+                  <ul className="divide-y rounded-xl border">
                     {verification.data.documents.map((doc) => (
-                      <div
-                        key={`${doc.source}-${doc.id}`}
-                        className="p-3 bg-muted/30 border border-border/40 rounded-xl">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-primary/5 border border-border/40 flex items-center justify-center shrink-0">
-                              <FileText className="w-4 h-4 text-muted-foreground" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-foreground truncate">
-                                {doc.name}
-                              </p>
-                              <p className="text-[10px] text-muted-foreground">
-                                {DOCUMENT_TYPE_LABELS[doc.type] || doc.type}
-                              </p>
-                              <p className="text-[10px] text-muted-foreground">
-                                Uploaded{" "}
-                                {new Date(doc.uploadedAt).toLocaleString(
-                                  "en-UG",
-                                  { dateStyle: "medium", timeStyle: "short" },
-                                )}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 gap-1">
-                            <a
-                              href={doc.viewUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
-                              title="Secure preview">
-                              <Eye className="size-3.5" />
-                            </a>
-                            <a
-                              href={doc.downloadUrl}
-                              className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
-                              title="Secure download">
-                              <Download className="size-3.5" />
-                            </a>
-                          </div>
+                      <li key={`${doc.source}-${doc.id}`} className="flex items-center gap-3 px-4 py-3">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
+                          <FileText className="size-4 text-muted-foreground" />
                         </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] uppercase tracking-wide text-muted-foreground">
-                          <span className="rounded-full bg-background px-2 py-0.5">
-                            {doc.source === "profile"
-                              ? "Shop document"
-                              : "Onboarding"}
-                          </span>
-                          <span className="rounded-full bg-background px-2 py-0.5">
-                            {doc.status.replaceAll("_", " ")}
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium" title={doc.name}>{doc.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {DOCUMENT_TYPE_LABELS[doc.type] || doc.type} · {doc.source === "profile" ? "Shop document" : "Onboarding"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {doc.status.replaceAll("_", " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase())} · Uploaded{" "}
+                            {new Date(doc.uploadedAt).toLocaleString("en-UG", { dateStyle: "medium", timeStyle: "short" })}
+                          </p>
                         </div>
-                      </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button asChild variant="ghost" size="icon-sm" aria-label={`Preview ${doc.name}`}>
+                            <a href={doc.viewUrl} target="_blank" rel="noopener noreferrer"><Eye className="size-3.5" /></a>
+                          </Button>
+                          <Button asChild variant="ghost" size="icon-sm" aria-label={`Download ${doc.name}`}>
+                            <a href={doc.downloadUrl}><Download className="size-3.5" /></a>
+                          </Button>
+                        </div>
+                      </li>
                     ))}
-                  </div>
-                ) : !verification.loading ? (
-                  <p className="text-xs text-muted-foreground italic">
+                  </ul>
+                ) : !verification.error ? (
+                  <p className="rounded-xl border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
                     No documents uploaded yet.
                   </p>
                 ) : null}
-                {!!verification.data?.applications.length && (
-                  <div className="space-y-2 pt-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Application history
-                    </p>
-                    {verification.data.applications.map((application) => (
-                      <Link
-                        key={application.id}
-                        href={`/admin/verifications/${application.id}`}
-                        className="block rounded-xl border border-border/40 p-3 hover:bg-muted/30">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px]">
-                            {application.publicId}
-                          </span>
-                          <ShopVerificationStatusBadge
-                            status={application.status}
-                          />
-                        </div>
-                        <p className="mt-2 text-[10px] text-muted-foreground">
-                          Submitted{" "}
-                          {new Date(application.submittedAt).toLocaleString(
-                            "en-UG",
-                            { dateStyle: "medium", timeStyle: "short" },
-                          )}{" "}
-                          · {application.documentCount} document
-                          {application.documentCount === 1 ? "" : "s"}
-                        </p>
-                        {application.decidedAt && (
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            Decided{" "}
-                            {new Date(application.decidedAt).toLocaleString(
-                              "en-UG",
-                              { dateStyle: "medium", timeStyle: "short" },
-                            )}
-                            {application.decisionBy
-                              ? ` by ${application.decisionBy}`
-                              : ""}
-                          </p>
-                        )}
-                        {application.rejectionReason && (
-                          <p className="mt-2 text-[10px] text-rose-600">
-                            {application.rejectionReason}
-                          </p>
-                        )}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+              </DetailSection>
 
-            <div className="flex flex-col gap-2 border-t border-border/40 pt-4 mt-6">
-              {selectedApp.status === "PENDING" && (
+              {!!verification.data?.applications.length && (
+                <DetailSection title="Application history">
+                  <ul className="divide-y rounded-xl border">
+                    {verification.data.applications.map((application) => (
+                      <li key={application.id}>
+                        <Link
+                          href={`/admin/verifications/${application.id}`}
+                          className="block px-4 py-3 transition-colors hover:bg-muted/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs">{application.publicId}</span>
+                            <ShopVerificationStatusBadge status={application.status} />
+                          </div>
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            Submitted {new Date(application.submittedAt).toLocaleString("en-UG", { dateStyle: "medium", timeStyle: "short" })}
+                            {" "}· {application.documentCount} document{application.documentCount === 1 ? "" : "s"}
+                          </p>
+                          {application.decidedAt && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Decided {new Date(application.decidedAt).toLocaleString("en-UG", { dateStyle: "medium", timeStyle: "short" })}
+                              {application.decisionBy ? ` by ${application.decisionBy}` : ""}
+                            </p>
+                          )}
+                          {application.rejectionReason && (
+                            <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{application.rejectionReason}</p>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </DetailSection>
+              )}
+            </DetailSheetBody>
+            <DetailSheetFooter>
+              {selectedApp.status === "PENDING" ? (
                 <>
+                  <Button
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => openModeration(selectedApp, "REJECT")}
+                    disabled={actionLoading === selectedApp.id}>
+                    <XCircle className="size-3.5" /> Reject application
+                  </Button>
                   <Button
                     onClick={() => handleModerate(selectedApp.id, "APPROVE")}
-                    disabled={actionLoading === selectedApp.id}
-                    className="w-full h-10 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
-                    {actionLoading === selectedApp.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    )}
-                    Approve Store
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => openModeration(selectedApp, "REJECT")}
-                    disabled={actionLoading === selectedApp.id}
-                    className="w-full h-10 rounded-xl text-xs font-medium cursor-pointer">
-                    <XCircle className="w-3.5 h-3.5" />
-                    Reject Application
+                    disabled={actionLoading === selectedApp.id}>
+                    {actionLoading === selectedApp.id ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                    Approve store
                   </Button>
                 </>
-              )}
-              {selectedApp.status === "APPROVED" && (
+              ) : selectedApp.status === "APPROVED" ? (
                 <>
+                  <Button
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => openModeration(selectedApp, "BAN")}
+                    disabled={actionLoading === selectedApp.id}>
+                    <ShieldX className="size-3.5" /> Ban store
+                  </Button>
                   <Button
                     variant="outline"
                     onClick={() => openModeration(selectedApp, "SUSPEND")}
                     disabled={actionLoading === selectedApp.id}>
-                    <Ban className="size-3.5" /> Suspend Store
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => openModeration(selectedApp, "BAN")}
-                    disabled={actionLoading === selectedApp.id}>
-                    <ShieldX className="size-3.5" /> Ban Store
+                    <Ban className="size-3.5" /> Suspend store
                   </Button>
                 </>
-              )}
-              {selectedApp.status === "SUSPENDED" && (
+              ) : selectedApp.status === "SUSPENDED" ? (
                 <>
+                  <Button
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => openModeration(selectedApp, "BAN")}
+                    disabled={actionLoading === selectedApp.id}>
+                    <ShieldX className="size-3.5" /> Ban store
+                  </Button>
                   <Button
                     onClick={() => openModeration(selectedApp, "RESTORE")}
                     disabled={actionLoading === selectedApp.id}>
-                    <RotateCcw className="size-3.5" /> Restore Store
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => openModeration(selectedApp, "BAN")}
-                    disabled={actionLoading === selectedApp.id}>
-                    <ShieldX className="size-3.5" /> Ban Store
+                    <RotateCcw className="size-3.5" /> Restore store
                   </Button>
                 </>
+              ) : (
+                <Button variant="outline" onClick={closeDetails}>Close</Button>
               )}
-              <Button
-                variant="secondary"
-                onClick={closeDetails}
-                className="w-full h-10 rounded-xl text-xs font-medium border cursor-pointer">
-                Close
-              </Button>
-            </div>
-          </SheetContent>
+            </DetailSheetFooter>
+          </>
         )}
-      </Sheet>
+      </DetailSheet>
       <ShopModerationDialog shop={moderationRequest?.shop ?? null} action={moderationRequest?.action ?? null} open={!!moderationRequest} onOpenChange={(open) => !open && setModerationRequest(null)} onSuccess={moderationSucceeded}/>
     </div>
   );

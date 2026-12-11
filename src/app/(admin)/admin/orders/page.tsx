@@ -5,13 +5,19 @@ import Link from "next/link";
 import { Eye } from "lucide-react";
 import { type ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table";
+import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailLineItems,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import { DataTableStatusFilter } from "@/components/data-table-status-filter";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
@@ -176,203 +182,98 @@ export default function AdminOrdersPage() {
             .join(" ")
         }
       />
-      <Sheet
+      <DetailSheet
+        size="xl"
         open={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}>
         {selected && (
-          <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-            <SheetHeader>
-              <SheetTitle>Order {selected.orderNumber}</SheetTitle>
-              <SheetDescription className="font-mono">
-                Internal fulfillment ID: {selected.id}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="space-y-6 px-4 pb-6 text-sm">
-              <section>
-                <h2 className="font-semibold">Summary</h2>
-                <div className="mt-3 grid grid-cols-2 gap-4">
-                  <Detail
-                    label="Placed"
-                    value={new Date(selected.date).toLocaleDateString("en-UG", {
-                      dateStyle: "medium",
-                    })}
-                  />
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      Payment status
-                    </p>
-                    <div className="mt-1">
-                      <StatusBadge status={selected.paymentStatus} />
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      Vendor fulfillment
-                    </p>
-                    <div className="mt-1">
-                      <StatusBadge status={selected.subOrderStatus} />
-                    </div>
-                  </div>
-                  <Detail
-                    label="Order total"
-                    value={money(selected.totalAmount)}
-                  />
-                </div>
-              </section>
-              <section>
-                <h2 className="font-semibold">Items</h2>
-                <div className="mt-3 divide-y rounded-xl border">
-                  {selected.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex justify-between gap-3 p-3">
-                      <div className="min-w-0">
-                        <p className="font-medium">{item.name}</p>
-                        {item.variant && (
-                          <p className="text-xs text-muted-foreground">
-                            {item.variant}
-                          </p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          {item.quantity} × {money(item.unitPrice)} ·{" "}
-                          {selected.storeName}
-                        </p>
-                      </div>
-                      <p className="shrink-0 font-medium tabular-nums">
-                        {money(item.lineTotal)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Unit and line amounts are stored at purchase time.
-                </p>
-              </section>
-              <section className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <h2 className="font-semibold">Customer</h2>
-                  <div className="mt-3 space-y-1 rounded-xl border p-3">
-                    <p>{selected.customerName}</p>
-                    <p className="break-all text-xs text-muted-foreground">
-                      {selected.customerEmail || "No email"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {selected.customerPhone}
-                    </p>
-                    <p className="pt-1 text-xs text-muted-foreground">
-                      {selected.deliveryLocation}
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <h2 className="font-semibold">Vendor fulfillment</h2>
-                  <div className="mt-3 space-y-1 rounded-xl border p-3">
-                    <p>{selected.storeName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Shipping: {money(selected.totalShipping)}
-                    </p>
-                    {selected.notes && (
-                      <p className="border-t pt-2 text-xs text-muted-foreground">
-                        Note: {selected.notes}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </section>
-              {selected.paymentAttempt && (
-                <section>
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-semibold">Payment</h2>
-                    <Link
-                      href="/admin/finance/payments"
-                      className="text-xs font-medium text-primary hover:underline">
-                      View payment investigation
-                    </Link>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border p-3 text-xs">
-                    <Detail
-                      label="Gateway"
-                      value={label(selected.paymentGateway)}
-                    />
-                    <Detail
-                      label="Attempt"
-                      value={label(selected.paymentAttempt.status)}
-                    />
-                    <Detail
-                      label="Provider status"
-                      value={
-                        selected.paymentAttempt.providerStatus
-                          ? label(selected.paymentAttempt.providerStatus)
-                          : "Not reported"
-                      }
-                    />
-                    <Detail
-                      label="Verified"
-                      value={
-                        selected.paymentAttempt.verifiedAt
-                          ? new Date(
-                              selected.paymentAttempt.verifiedAt,
-                            ).toLocaleDateString("en-UG")
-                          : "Not verified"
-                      }
-                    />
-                  </div>
-                </section>
-              )}
+          <>
+            <DetailSheetHeader
+              eyebrow={`Order · ${selected.storeName}`}
+              title={selected.orderNumber}
+              description={`Placed ${new Date(selected.date).toLocaleDateString("en-UG", { dateStyle: "medium" })}`}
+              badges={
+                <>
+                  <StatusBadge status={selected.subOrderStatus} />
+                  <StatusBadge status={selected.paymentStatus} label={`Payment: ${label(selected.paymentStatus.toLowerCase())}`} />
+                </>
+              }
+            />
+            <DetailSheetBody>
+              <DetailHero
+                label="Order total"
+                value={money(selected.totalAmount)}
+                meta={<>{selected.items.length} {selected.items.length === 1 ? "item" : "items"} · Shipping {money(selected.totalShipping)}</>}
+              />
               {Object.values(selected.issues).some((items) => items.length) && (
-                <section>
-                  <h2 className="font-semibold">Related issues</h2>
-                  <div className="mt-3 space-y-2 rounded-xl border p-3 text-xs">
-                    {selected.issues.returns.map((status, index) => (
-                      <p key={`return-${index}`}>
-                        Return {label(status).toLowerCase()}
-                      </p>
-                    ))}
-                    {selected.issues.refunds.map((status, index) => (
-                      <p key={`refund-${index}`}>
-                        Refund {label(status).toLowerCase()}
-                      </p>
-                    ))}
-                    {selected.issues.disputes.map((status, index) => (
-                      <p key={`dispute-${index}`}>
-                        Open dispute: {label(status)}
-                      </p>
-                    ))}
-                    {selected.issues.riskFlags.map((status, index) => (
-                      <p key={`risk-${index}`}>Risk flag: {label(status)}</p>
-                    ))}
-                    {selected.issues.financialExceptions.map((type, index) => (
-                      <p key={`exception-${index}`}>
-                        Financial exception: {label(type)}
-                      </p>
-                    ))}
-                    <div className="flex gap-3 pt-1">
-                      <Link
-                        href="/admin/issues"
-                        className="font-medium text-primary hover:underline">
-                        Customer issues
-                      </Link>
-                      <Link
-                        href="/admin/financial-exceptions"
-                        className="font-medium text-primary hover:underline">
-                        Financial exceptions
-                      </Link>
-                    </div>
+                <DetailCallout tone="warning" title="This order has related issues">
+                  <ul className="space-y-0.5">
+                    {selected.issues.returns.map((status, index) => <li key={`return-${index}`}>Return {label(status.toLowerCase()).toLowerCase()}</li>)}
+                    {selected.issues.refunds.map((status, index) => <li key={`refund-${index}`}>Refund {label(status.toLowerCase()).toLowerCase()}</li>)}
+                    {selected.issues.disputes.map((status, index) => <li key={`dispute-${index}`}>Dispute: {label(status.toLowerCase())}</li>)}
+                    {selected.issues.riskFlags.map((status, index) => <li key={`risk-${index}`}>Risk flag: {label(status.toLowerCase())}</li>)}
+                    {selected.issues.financialExceptions.map((type, index) => <li key={`exception-${index}`}>Financial exception: {label(type.toLowerCase())}</li>)}
+                  </ul>
+                  <div className="mt-2 flex gap-3">
+                    <Link href="/admin/issues" className="font-medium underline-offset-2 hover:underline">Customer issues</Link>
+                    <Link href="/admin/financial-exceptions" className="font-medium underline-offset-2 hover:underline">Financial exceptions</Link>
                   </div>
-                </section>
+                </DetailCallout>
               )}
-            </div>
-          </SheetContent>
+              <DetailSection title="Items" description="Unit and line amounts are stored at purchase time.">
+                <DetailLineItems
+                  items={selected.items.map((item) => ({
+                    key: item.id,
+                    name: item.name,
+                    meta: <>{item.variant && <>{item.variant} · </>}{item.quantity} × {money(item.unitPrice)}</>,
+                    amount: money(item.lineTotal),
+                  }))}
+                  summary={[
+                    { label: "Subtotal", amount: money(selected.subTotal) },
+                    { label: "Shipping", amount: money(selected.totalShipping) },
+                    { label: "Total", amount: money(selected.totalAmount), emphasis: true },
+                  ]}
+                />
+              </DetailSection>
+              <DetailSection title="Customer">
+                <DetailList>
+                  <DetailItem label="Name">{selected.customerName}</DetailItem>
+                  <DetailItem label="Email" copyValue={selected.customerEmail || null}>{selected.customerEmail}</DetailItem>
+                  <DetailItem label="Phone" copyValue={selected.customerPhone || null}>{selected.customerPhone}</DetailItem>
+                  <DetailItem label="Delivery location" stacked>{selected.deliveryLocation}</DetailItem>
+                  {selected.notes && <DetailItem label="Customer note" stacked>{selected.notes}</DetailItem>}
+                </DetailList>
+              </DetailSection>
+              {selected.paymentAttempt && (
+                <DetailSection
+                  title="Payment"
+                  action={<Link href="/admin/finance/payments" className="font-medium text-primary hover:underline">Investigate</Link>}>
+                  <DetailList>
+                    <DetailItem label="Gateway">{label(selected.paymentGateway.toLowerCase())}</DetailItem>
+                    <DetailItem label="Attempt"><StatusBadge status={selected.paymentAttempt.status} /></DetailItem>
+                    <DetailItem label="Provider status">
+                      {selected.paymentAttempt.providerStatus ? label(selected.paymentAttempt.providerStatus.toLowerCase()) : "Not reported"}
+                    </DetailItem>
+                    <DetailItem label="Verified">
+                      {selected.paymentAttempt.verifiedAt
+                        ? new Date(selected.paymentAttempt.verifiedAt).toLocaleString("en-UG", { dateStyle: "medium", timeStyle: "short" })
+                        : "Not verified"}
+                    </DetailItem>
+                  </DetailList>
+                </DetailSection>
+              )}
+              <DetailSection title="Reference">
+                <DetailList>
+                  <DetailItem label="Fulfillment ID" mono copyValue={selected.id}>{selected.id}</DetailItem>
+                </DetailList>
+              </DetailSection>
+            </DetailSheetBody>
+            <DetailSheetFooter>
+              <Button variant="outline" onClick={() => setSelected(null)}>Close</Button>
+            </DetailSheetFooter>
+          </>
         )}
-      </Sheet>
-    </div>
-  );
-}
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 font-medium">{value}</p>
+      </DetailSheet>
     </div>
   );
 }

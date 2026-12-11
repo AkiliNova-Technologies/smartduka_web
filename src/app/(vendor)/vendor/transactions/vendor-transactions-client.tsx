@@ -11,7 +11,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import { useVendorTransactionDetail } from "@/hooks/use-vendor-transaction-detail";
 import { DashboardMetricCard } from "@/components/dashboard-metric-card";
 import { DataTable } from "@/components/data-table";
@@ -21,12 +20,19 @@ import { StatusBadge } from "@/components/marketplace/status-badge";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailFootnote,
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetError,
+  DetailSheetFooter,
+  DetailSheetHeader,
+  DetailSheetSkeleton,
+} from "@/components/detail-sheet";
 import type {
   VendorTransactionFilter,
   VendorTransactionRow,
@@ -101,7 +107,8 @@ export default function VendorTransactionsClient({
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { selected, setSelected, loading: loadingDetail, open: openDetail } = useVendorTransactionDetail();
+  const detail = useVendorTransactionDetail();
+  const { open: openDetail } = detail;
   const updateQuery = React.useCallback(
     (next: Record<string, string | null>) => {
       const query = new URLSearchParams(params.toString());
@@ -112,10 +119,10 @@ export default function VendorTransactionsClient({
     },
     [params, pathname, router],
   );
-  const view = React.useCallback(async (row: VendorTransactionRow) => {
-    const failure = await openDetail(row.id);
-    if (failure) toast.error(failure);
-  }, [openDetail]);
+  const view = React.useCallback(
+    (row: VendorTransactionRow) => void openDetail(row.id),
+    [openDetail],
+  );
   const columns = React.useMemo<ColumnDef<VendorTransactionRow>[]>(
     () => [
       {
@@ -267,150 +274,92 @@ export default function VendorTransactionsClient({
           updateQuery({ pageSize: String(pageSize), page: "1" })
         }
       />
-      <VendorTransactionDetailsSheet
-        transaction={selected}
-        loading={loadingDetail}
-        open={!!selected || loadingDetail}
-        onOpenChange={(open) => !open && setSelected(null)}
-      />
+      <VendorTransactionDetailsSheet detail={detail} />
     </div>
   );
 }
 
+const FULFILLMENT_STARTED = ["PROCESSING", "READY_FOR_PICKUP", "SHIPPED", "DELIVERED"];
+
 function VendorTransactionDetailsSheet({
-  transaction,
-  loading,
-  open,
-  onOpenChange,
+  detail,
 }: {
-  transaction: VendorTransactionRow | null;
-  loading: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  detail: ReturnType<typeof useVendorTransactionDetail>;
 }) {
+  const transaction = detail.data;
   const pendingWarning = transaction?.status === "PENDING" &&
     ["CONFIRMATION_DELAYED", "STUCK"].includes(transaction.paymentHealth ?? "");
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Transaction details</SheetTitle>
-          <SheetDescription>
-            {transaction ? transaction.id.slice(0, 8) : "Loading transaction…"}
-          </SheetDescription>
-        </SheetHeader>
-        {loading && !transaction ? (
-          <p className="mt-6 text-sm text-muted-foreground">
-            Loading transaction…
-          </p>
-        ) : transaction && (
-          <div className="mt-6 space-y-6 text-sm">
-            <div className="flex flex-wrap gap-2">
-              <Status transaction={transaction} />
-            </div>
-            <section>
-              <h2 className="font-semibold">Payment summary</h2>
-              <div className="mt-3 grid grid-cols-2 gap-4">
-                <Detail
-                  label="Amount"
-                  value={money(transaction.amount, transaction.currency)}
-                />
-                <Detail label="Provider" value={label(transaction.provider)} />
-                <Detail label="Order" value={transaction.orderNumber} />
-                <Detail
-                  label="Seller order"
-                  value={transaction.subOrderNumber}
-                />
-                <Detail
-                  label="Payment status"
-                  value={label(transaction.status)}
-                />
-                <Detail
-                  label="Payment health"
-                  value={
-                    transaction.paymentHealth
-                      ? label(transaction.paymentHealth)
-                      : "Healthy"
-                  }
-                />
-              </div>
-            </section>
-            <section>
-              <h2 className="font-semibold">Provider information</h2>
-              <div className="mt-3 grid grid-cols-2 gap-4">
-                <Detail label="Provider" value={label(transaction.provider)} />
-                <Detail
-                  label="Masked reference"
-                  value={transaction.maskedProviderReference ?? "—"}
-                />
-              </div>
-            </section>
-            <section>
-              <h2 className="font-semibold">Reconciliation summary</h2>
-              <div className="mt-3 grid grid-cols-2 gap-4">
-                <Detail
-                  label="Last checked"
-                  value={date(transaction.lastReconciliationAt)}
-                />
-                <Detail
-                  label="Next check"
-                  value={date(transaction.nextReconcileAt)}
-                />
-                <Detail
-                  label="Confirmation attempts"
-                  value={String(transaction.reconciliationAttempts)}
-                />
-              </div>
-            </section>
-            <section>
-              <h2 className="font-semibold">Fulfillment</h2>
-              <p className="mt-2">{label(transaction.fulfillmentStatus)}</p>
-            </section>
+    <DetailSheet open={detail.isOpen} onOpenChange={(open) => !open && detail.close()}>
+      <DetailSheetHeader
+        eyebrow="Transaction"
+        title={transaction ? `Order ${transaction.orderNumber}` : "Loading transaction…"}
+        description={detail.id ? <span className="font-mono text-xs">{detail.id}</span> : undefined}
+        badges={transaction && (
+          <>
+            <StatusBadge status={transaction.status} />
+            {transaction.paymentHealth && transaction.paymentHealth !== "HEALTHY" && (
+              <StatusBadge status={transaction.paymentHealth} />
+            )}
+          </>
+        )}
+      />
+      <DetailSheetBody>
+        {detail.error ? (
+          <DetailSheetError message={detail.error} onRetry={() => void detail.retry()} />
+        ) : !transaction ? (
+          <DetailSheetSkeleton />
+        ) : (
+          <>
+            <DetailHero
+              label="Amount"
+              value={money(transaction.amount, transaction.currency)}
+              meta={<>Via {label(transaction.provider)} · Seller order {transaction.subOrderNumber}</>}
+            />
             {transaction.status === "REVERSED" && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 text-xs text-rose-800 dark:text-rose-200">
-                <p className="font-semibold">
-                  Payment reversed — review required
-                </p>
-                {[
-                  "PROCESSING",
-                  "READY_FOR_PICKUP",
-                  "SHIPPED",
-                  "DELIVERED",
-                ].includes(transaction.fulfillmentStatus) && (
-                  <p className="mt-1">
-                    This payment was reversed after fulfillment began. Review
-                    the order before taking further action.
-                  </p>
-                )}
-              </div>
+              <DetailCallout tone="danger" title="Payment reversed — review required">
+                {FULFILLMENT_STARTED.includes(transaction.fulfillmentStatus)
+                  ? "This payment was reversed after fulfillment began. Review the order before taking further action."
+                  : "Do not fulfil this order until the payment is resolved."}
+              </DetailCallout>
             )}
             {pendingWarning && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
-                Payment confirmation is taking longer than expected. Do not
-                assume payment is complete.
-              </div>
+              <DetailCallout tone="warning" title="Confirmation is taking longer than expected">
+                Do not assume payment is complete.
+              </DetailCallout>
             )}
-            <Button asChild variant="outline">
-              <Link
-                href={`/vendor/orders?search=${encodeURIComponent(transaction.subOrderNumber)}`}>
-                View order
-              </Link>
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              This is a read-only payment activity view. Payment status and
-              provider checks are managed by Mezora.
-            </p>
-          </div>
+            <DetailSection title="Payment">
+              <DetailList>
+                <DetailItem label="Order">{transaction.orderNumber}</DetailItem>
+                <DetailItem label="Seller order">{transaction.subOrderNumber}</DetailItem>
+                <DetailItem label="Provider">{label(transaction.provider)}</DetailItem>
+                <DetailItem label="Provider reference" mono>{transaction.maskedProviderReference}</DetailItem>
+                <DetailItem label="Fulfillment"><StatusBadge status={transaction.fulfillmentStatus} /></DetailItem>
+              </DetailList>
+            </DetailSection>
+            <DetailSection title="Confirmation checks" description="Mezora checks with the provider until the payment reaches a final state.">
+              <DetailList>
+                <DetailItem label="Last checked">{date(transaction.lastReconciliationAt)}</DetailItem>
+                <DetailItem label="Next check">{date(transaction.nextReconcileAt)}</DetailItem>
+                <DetailItem label="Attempts">{String(transaction.reconciliationAttempts)}</DetailItem>
+              </DetailList>
+            </DetailSection>
+            <DetailFootnote>
+              This is a read-only payment activity view. Payment status and provider checks are managed by Mezora.
+            </DetailFootnote>
+          </>
         )}
-      </SheetContent>
-    </Sheet>
-  );
-}
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 font-medium">{value}</p>
-    </div>
+      </DetailSheetBody>
+      <DetailSheetFooter>
+        <Button variant="outline" onClick={detail.close}>Close</Button>
+        {transaction && (
+          <Button asChild>
+            <Link href={`/vendor/orders?search=${encodeURIComponent(transaction.subOrderNumber)}`}>
+              View order
+            </Link>
+          </Button>
+        )}
+      </DetailSheetFooter>
+    </DetailSheet>
   );
 }

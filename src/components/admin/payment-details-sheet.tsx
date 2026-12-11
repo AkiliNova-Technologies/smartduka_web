@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import type { AdminPaymentRow } from "@/components/admin/payment-table";
 import { StatusBadge } from "@/components/marketplace/status-badge";
+import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 const label = (value: string) =>
   value
     .replaceAll("_", " ")
@@ -61,103 +64,58 @@ export function PaymentDetailsSheet({
   if (!payment) return null;
   const operationalWarning = warning(payment);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="min-w-lg w-full overflow-y-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl">
-        <SheetHeader>
-          <SheetTitle>Payment details</SheetTitle>
-          <SheetDescription className="font-mono">
-            {payment.id.slice(0, 8)}
-          </SheetDescription>
-          <div className="flex flex-wrap gap-2 pt-2">
-            <StatusBadge tone={statusTone(payment.status)}>
-              {label(payment.status)}
-            </StatusBadge>
+    <DetailSheet open={open} onOpenChange={onOpenChange} size="xl">
+      <DetailSheetHeader
+        eyebrow="Payment"
+        title={`Order ${payment.order.orderNumber}`}
+        description={<span className="font-mono text-xs">{payment.id}</span>}
+        badges={
+          <>
+            <StatusBadge tone={statusTone(payment.status)}>{label(payment.status)}</StatusBadge>
             {payment.paymentHealth && (
-              <StatusBadge tone={healthTone(payment.paymentHealth)}>
-                {label(payment.paymentHealth)}
-              </StatusBadge>
+              <StatusBadge tone={healthTone(payment.paymentHealth)}>{label(payment.paymentHealth)}</StatusBadge>
             )}
-          </div>
-        </SheetHeader>
-        <div className="space-y-5 px-4 pb-6 text-sm">
-          {operationalWarning && (
-            <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-amber-900 dark:text-amber-100">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <p>{operationalWarning}</p>
-            </div>
-          )}
-          <section className="grid grid-cols-2 gap-4 rounded-xl border p-4">
-            <Detail
-              label="Amount"
-              value={`${payment.currency} ${Number(payment.amount).toLocaleString("en-UG")}`}
-            />
-            <Detail label="Provider" value={label(payment.provider)} />
-            <Detail label="Order" value={payment.order.orderNumber} />
-            <Detail
-              label="Seller suborder"
-              value={payment.subOrder.subOrderNumber}
-            />
-            <Detail label="Vendor" value={payment.vendor.storeName} />
-            <Detail
-              label="Fulfillment"
-              value={label(payment.subOrder.status)}
-            />
-          </section>
-          <section className="grid grid-cols-2 gap-4 rounded-xl border p-4">
-            <Detail label="Payment status" value={label(payment.status)} />
-            <Detail
-              label="Payment health"
-              value={
-                payment.paymentHealth ? label(payment.paymentHealth) : "Healthy"
-              }
-            />
-            <Detail label="Created" value={date(payment.createdAt)} />
-            <Detail label="Updated" value={date(payment.updatedAt)} />
-          </section>
-          <section className="rounded-xl border p-4">
-            <h2 className="font-medium">Provider</h2>
-            <Detail
-              label="Masked reference"
-              value={payment.providerReference ?? "—"}
-            />
-          </section>
-          <section className="rounded-xl border p-4">
-            <h2 className="font-medium">Reconciliation</h2>
-            <div className="mt-3 grid grid-cols-2 gap-4">
-              <Detail
-                label="Attempts"
-                value={String(payment.reconcileAttempts)}
-              />
-              <Detail
-                label="Last checked"
-                value={date(payment.lastReconciledAt)}
-              />
-              <Detail
-                label="Next check"
-                value={date(payment.nextReconcileAt)}
-              />
-              <Detail
-                label="Latest safe result"
-                value={payment.safeErrorSummary ?? "No provider error recorded"}
-              />
-            </div>
-          </section>
-          <Link
-            href={`/admin/payments/${payment.id}`}
-            className="inline-flex h-10 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground dark:text-white">
-            Open full payment details
-          </Link>
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 break-words font-medium line-clamp-1">{value}</p>
-    </div>
+          </>
+        }
+      />
+      <DetailSheetBody>
+        <DetailHero
+          label="Amount"
+          value={`${payment.currency} ${Number(payment.amount).toLocaleString("en-UG")}`}
+          meta={<>Via {label(payment.provider)} · {payment.vendor.storeName}</>}
+        />
+        {operationalWarning && <DetailCallout tone={payment.status === "REVERSED" || payment.paymentHealth === "STUCK" ? "danger" : "warning"}>{operationalWarning}</DetailCallout>}
+        <DetailSection title="Order">
+          <DetailList>
+            <DetailItem label="Order">{payment.order.orderNumber}</DetailItem>
+            <DetailItem label="Seller suborder">{payment.subOrder.subOrderNumber}</DetailItem>
+            <DetailItem label="Vendor">{payment.vendor.storeName}</DetailItem>
+            <DetailItem label="Fulfillment"><StatusBadge status={payment.subOrder.status} /></DetailItem>
+          </DetailList>
+        </DetailSection>
+        <DetailSection title="Provider">
+          <DetailList>
+            <DetailItem label="Provider">{label(payment.provider)}</DetailItem>
+            <DetailItem label="Masked reference" mono copyValue={payment.providerReference}>{payment.providerReference}</DetailItem>
+            <DetailItem label="Created">{date(payment.createdAt)}</DetailItem>
+            <DetailItem label="Updated">{date(payment.updatedAt)}</DetailItem>
+          </DetailList>
+        </DetailSection>
+        <DetailSection title="Reconciliation">
+          <DetailList>
+            <DetailItem label="Attempts">{String(payment.reconcileAttempts)}</DetailItem>
+            <DetailItem label="Last checked">{date(payment.lastReconciledAt)}</DetailItem>
+            <DetailItem label="Next check">{date(payment.nextReconcileAt)}</DetailItem>
+            <DetailItem label="Latest safe result" stacked>{payment.safeErrorSummary ?? "No provider error recorded"}</DetailItem>
+          </DetailList>
+        </DetailSection>
+      </DetailSheetBody>
+      <DetailSheetFooter>
+        <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+        <Button asChild>
+          <Link href={`/admin/payments/${payment.id}`}>Open full payment details</Link>
+        </Button>
+      </DetailSheetFooter>
+    </DetailSheet>
   );
 }

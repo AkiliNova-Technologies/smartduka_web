@@ -368,34 +368,33 @@ export default function AdminCategoriesPage() {
 
             <SheetContent
               side="right"
-              className="w-full sm:max-w-md bg-card border-l border-border/60 p-6 flex flex-col justify-between">
-              <div className="space-y-5 overflow-y-auto max-h-[82vh] pr-1">
-                <SheetHeader className="text-left select-none px-0">
-                  <SheetTitle className="text-base font-medium text-foreground">
-                    {editingCategory
-                      ? step === 1
-                        ? "Edit Category Details"
-                        : "Edit Subcategory Details"
-                      : step === 1
-                        ? "Step 1: Parent Group Info"
-                        : "Step 2: Nested Subcategories"}
+              className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+                <SheetHeader className="gap-1 border-b px-6 py-5 pr-14 text-left">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {editingCategory ? "Edit category" : "New category"} · Step {step} of 2
+                  </p>
+                  <SheetTitle className="text-lg font-semibold leading-tight">
+                    {step === 1 ? "Category details" : "Subcategories"}
                   </SheetTitle>
-                  <SheetDescription className="text-xs font-medium text-muted-foreground leading-normal">
-                    {editingCategory
-                      ? `Editing "${editingCategory.name}"`
-                      : step === 1
-                        ? "Set up the high-level group parameters and indexing overview."
-                        : `Assign specific sub-items to "${name}" alongside distinctive thumbnail references.`}
+                  <SheetDescription>
+                    {step === 1
+                      ? editingCategory
+                        ? `Update how "${editingCategory.name}" appears to shoppers.`
+                        : "Name the category and give shoppers a short overview."
+                      : `Add the subcategories that sit under "${name}", each with a thumbnail.`}
                   </SheetDescription>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5" aria-hidden="true">
+                    <span className="h-1 rounded-full bg-primary" />
+                    <span className={step === 2 ? "h-1 rounded-full bg-primary" : "h-1 rounded-full bg-muted"} />
+                  </div>
                 </SheetHeader>
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-6">
 
                 {step === 1 && (
                   <div className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label
-                        htmlFor="cat-name"
-                        className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        Category Name
+                      <Label htmlFor="cat-name">
+                        Name
                       </Label>
                       <Input
                         id="cat-name"
@@ -408,7 +407,7 @@ export default function AdminCategoriesPage() {
                     </div>
 
                     {editingCategory && <div className="space-y-1.5">
-                      <Label htmlFor="cat-parent" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Parent Category</Label>
+                      <Label htmlFor="cat-parent">Parent category</Label>
                       <select id="cat-parent" value={parentId} onChange={(event) => setParentId(event.target.value)} className="h-10 w-full rounded-full border border-border/60 bg-muted/30 px-3 text-xs font-medium">
                         <option value="">No parent (root)</option>
                         {allCategories.filter((candidate) => candidate.id !== editingCategory.id).map((candidate) => <option key={candidate.id} value={candidate.id}>{"  ".repeat(Math.max(0, candidate.level - 1))}{candidate.name}</option>)}
@@ -416,9 +415,7 @@ export default function AdminCategoriesPage() {
                     </div>}
 
                     <div className="space-y-1.5">
-                      <Label
-                        htmlFor="cat-desc"
-                        className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                      <Label htmlFor="cat-desc">
                         Description
                       </Label>
                       <Textarea
@@ -432,8 +429,8 @@ export default function AdminCategoriesPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        Group Banner / Photo
+                      <Label>
+                        Image
                       </Label>
                       <ImageUpload
                         value={image}
@@ -451,10 +448,8 @@ export default function AdminCategoriesPage() {
                   <div className="space-y-4">
                     <div className="p-3 bg-muted/40 border border-border/50 rounded-2xl space-y-3">
                       <div className="space-y-1.5">
-                        <Label
-                          htmlFor="sub-name"
-                          className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Subcategory Name
+                        <Label htmlFor="sub-name">
+                          Subcategory name
                         </Label>
                         <Input
                           id="sub-name"
@@ -466,8 +461,8 @@ export default function AdminCategoriesPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Subcategory Thumbnail Image
+                        <Label>
+                          Thumbnail
                         </Label>
                         <ImageUploadMini
                           value={newSubImage}
@@ -483,21 +478,21 @@ export default function AdminCategoriesPage() {
                         onClick={addSubCategory}
                         variant="default"
                         className="w-full h-9 rounded-full text-xs font-medium bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
-                        Add to Stack
+                        Add subcategory
                       </Button>
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider block">
-                        Subcategory Stack ({subCategories.length})
+                      <Label className="block">
+                        Subcategories ({subCategories.length})
                       </Label>
 
                       {subCategories.length === 0 ? (
                         <div className="text-xs border border-border/40 border-dashed rounded-2xl p-6 text-center text-muted-foreground/70 bg-muted/10">
-                          Empty stack. Create nested configurations above.
+                          No subcategories yet. Add one above.
                         </div>
                       ) : (
-                        <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                        <div className="space-y-2">
                           {subCategories.map((sub, index) => (
                             <div
                               key={index}
@@ -532,7 +527,7 @@ export default function AdminCategoriesPage() {
                 )}
               </div>
 
-              <div className="flex gap-3 border-t border-border/40 pt-4 mt-auto">
+              <div className="flex gap-3 border-t bg-popover px-6 py-4">
                 {step === 1 ? (
                   <>
                     <Button

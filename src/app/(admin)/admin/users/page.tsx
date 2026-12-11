@@ -31,12 +31,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -296,50 +298,60 @@ export default function AdminUsersPage() {
         }
       />
 
-      <Sheet open={!!selectedUser} onOpenChange={(open) => !open && setSelectedUser(null)}>
+      <DetailSheet size="md" open={!!selectedUser} onOpenChange={(open) => !open && setSelectedUser(null)}>
         {selectedUser && (
-          <SheetContent side="right" className="w-full sm:max-w-md bg-card border-l border-border/60 p-6 overflow-y-auto">
-            <SheetHeader className="text-left px-0">
-              <SheetTitle className="text-base font-medium flex items-center gap-2">
-                <div className="relative size-8 rounded-full overflow-hidden bg-muted border border-border/40">
+          <>
+            <DetailSheetHeader
+              eyebrow="User"
+              title={selectedUser.name || "Unnamed"}
+              description={selectedUser.email}
+              media={
+                <div className="relative size-12 overflow-hidden rounded-full border border-border/40 bg-muted">
                   {selectedUser.avatarUrl ? (
-                    <Image src={selectedUser.avatarUrl} alt="" fill className="object-cover" sizes="32px" />
+                    <Image src={selectedUser.avatarUrl} alt="" fill className="object-cover" sizes="48px" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-primary/10">
-                      <span className="text-xs font-bold text-primary uppercase">{selectedUser.name?.charAt(0) || "?"}</span>
+                    <div className="flex size-full items-center justify-center bg-primary/10">
+                      <span className="text-base font-semibold uppercase text-primary">{selectedUser.name?.charAt(0) || "?"}</span>
                     </div>
                   )}
                 </div>
-                {selectedUser.name || "Unnamed"}
-              </SheetTitle>
-              <SheetDescription className="text-xs font-mono text-muted-foreground">ID: {selectedUser.id}</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-5 mt-6">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Mail className="w-3.5 h-3.5" />{selectedUser.email}</div>
-                {selectedUser.phone && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Phone className="w-3.5 h-3.5" />{selectedUser.phone}</div>}
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Calendar className="w-3.5 h-3.5" />Joined {formatDate(selectedUser.createdAt)}</div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Clock className="w-3.5 h-3.5" />Last login: {formatDate(selectedUser.lastLoginAt)}</div>
-              </div>
-              <div className="border-t border-border/40 pt-4 space-y-2">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Role</h4>
-                <span className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full border", ROLE_CONFIG[selectedUser.platformRole || ""]?.color || ROLE_CONFIG.CUSTOMER.color)}>
-                  {ROLE_CONFIG[selectedUser.platformRole || ""]?.label || "Customer"}
-                </span>
-              </div>
-              <div className="border-t border-border/40 pt-4 space-y-2">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Status</h4>
-                <span className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full border", STATUS_CONFIG[selectedUser.status]?.color || STATUS_CONFIG.ACTIVE.color)}>
-                  {STATUS_CONFIG[selectedUser.status]?.label || "Active"}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 border-t border-border/40 pt-4 mt-6">
-              <Button variant="secondary" onClick={() => setSelectedUser(null)} className="w-full h-10 rounded-xl text-xs font-medium border cursor-pointer">Close</Button>
-            </div>
-          </SheetContent>
+              }
+              badges={
+                <>
+                  <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium", ROLE_CONFIG[selectedUser.platformRole || ""]?.color || ROLE_CONFIG.CUSTOMER.color)}>
+                    {ROLE_CONFIG[selectedUser.platformRole || ""]?.label || "Customer"}
+                  </span>
+                  <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium", STATUS_CONFIG[selectedUser.status]?.color || STATUS_CONFIG.ACTIVE.color)}>
+                    {STATUS_CONFIG[selectedUser.status]?.label || "Active"}
+                  </span>
+                </>
+              }
+            />
+            <DetailSheetBody>
+              <DetailSection title="Contact">
+                <DetailList>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Mail className="size-3.5" />Email</span>} copyValue={selectedUser.email}>{selectedUser.email}</DetailItem>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Phone className="size-3.5" />Phone</span>} copyValue={selectedUser.phone || null}>{selectedUser.phone}</DetailItem>
+                </DetailList>
+              </DetailSection>
+              <DetailSection title="Activity">
+                <DetailList>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Calendar className="size-3.5" />Joined</span>}>{formatDate(selectedUser.createdAt)}</DetailItem>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Clock className="size-3.5" />Last login</span>}>{formatDate(selectedUser.lastLoginAt)}</DetailItem>
+                </DetailList>
+              </DetailSection>
+              <DetailSection title="Reference">
+                <DetailList>
+                  <DetailItem label="User ID" mono copyValue={selectedUser.id}>{selectedUser.id}</DetailItem>
+                </DetailList>
+              </DetailSection>
+            </DetailSheetBody>
+            <DetailSheetFooter>
+              <Button variant="outline" onClick={() => setSelectedUser(null)}>Close</Button>
+            </DetailSheetFooter>
+          </>
         )}
-      </Sheet>
+      </DetailSheet>
     </div>
   );
 }

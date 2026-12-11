@@ -24,7 +24,7 @@ describe("vendor reviews dashboard", () => {
   });
 
   it("keeps replies and reports inside the review details Sheet", () => {
-    expect(page).toContain("<Sheet");
+    expect(page).toContain("<DetailSheet");
     expect(page).toContain("await onReply(kind, review.id, reply)");
     expect(page).toContain("await onReport(kind, review.id, reportReason)");
     const client = readFileSync(resolve(process.cwd(), "src/lib/reviews-client.ts"), "utf8");

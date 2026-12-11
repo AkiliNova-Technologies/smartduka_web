@@ -3,12 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { type ColumnDef } from "@tanstack/react-table";
-import { AlertCircle, ArrowUpRight, CheckCircle2, Clock3, Landmark, Loader2, Wallet } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Clock3, Landmark, Loader2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DetailCallout, DetailHero, DetailSheet, DetailSheetBody, DetailSheetFooter, DetailSheetHeader } from "@/components/detail-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardMetricCard } from "@/components/dashboard-metric-card";
 import { DataTable } from "@/components/data-table";
@@ -95,5 +95,34 @@ function WithdrawalSheet({ open, onOpenChange, summary, onRequested, requestWith
     } finally { setSubmitting(false); }
   };
 
-  return <Sheet open={open} onOpenChange={handleOpenChange}><SheetContent side="right" className="w-full overflow-y-auto p-6 sm:max-w-md"><SheetHeader className="p-0"><SheetTitle>Request withdrawal</SheetTitle><SheetDescription>Submit a request using your available balance. It will be reviewed through the current payout workflow.</SheetDescription></SheetHeader><form onSubmit={submit} className="mt-6 space-y-5"><div className="space-y-2"><Label htmlFor="withdrawal-amount">Amount (UGX)</Label><Input id="withdrawal-amount" inputMode="decimal" type="number" min="1" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" required disabled={submitting} /><p className="text-xs text-muted-foreground">Available: {formatUgx(summary.balances.available)}</p></div><div className="space-y-2"><Label htmlFor="withdrawal-destination">Payout destination</Label><Select value={destinationId} onValueChange={setDestinationId} disabled={submitting}><SelectTrigger id="withdrawal-destination"><SelectValue placeholder="Choose a destination" /></SelectTrigger><SelectContent>{summary.destinations.map((item) => <SelectItem key={item.id} value={item.id}>{item.label} · {item.maskedDestination}</SelectItem>)}</SelectContent></Select>{destination && <p className="text-xs text-muted-foreground">{destination.maskedDestination}</p>}</div>{error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-700 dark:text-rose-400"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{error}</p>}<SheetFooter className="p-0"><Button type="submit" disabled={submitting} className="h-10 w-full rounded-xl">{submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{submitting ? "Requesting withdrawal…" : "Request withdrawal"}</Button></SheetFooter></form></SheetContent></Sheet>;
+  const requested = Number(amount);
+  const overBalance = amount !== "" && requested > Number(summary.balances.available);
+  return <DetailSheet size="md" open={open} onOpenChange={handleOpenChange}>
+    <DetailSheetHeader title="Request withdrawal" description="Requests are reviewed through the current payout workflow before any money is sent." />
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <DetailSheetBody>
+        <DetailHero label="Available to withdraw" value={formatUgx(summary.balances.available)} />
+        <div className="space-y-2">
+          <Label htmlFor="withdrawal-amount">Amount (UGX)</Label>
+          <Input id="withdrawal-amount" inputMode="decimal" type="number" min="1" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" required disabled={submitting} aria-invalid={overBalance || undefined} aria-describedby="withdrawal-amount-hint" />
+          <p id="withdrawal-amount-hint" className={overBalance ? "text-xs text-rose-600 dark:text-rose-400" : "text-xs text-muted-foreground"}>
+            {overBalance ? "This is more than your available balance." : "Whole shillings only."}
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="withdrawal-destination">Payout destination</Label>
+          <Select value={destinationId} onValueChange={setDestinationId} disabled={submitting}>
+            <SelectTrigger id="withdrawal-destination" className="w-full"><SelectValue placeholder="Choose a destination" /></SelectTrigger>
+            <SelectContent>{summary.destinations.map((item) => <SelectItem key={item.id} value={item.id}>{item.label} · {item.maskedDestination}</SelectItem>)}</SelectContent>
+          </Select>
+          {summary.destinations.length === 0 && <p className="text-xs text-muted-foreground">Add a payout account in settings before requesting a withdrawal.</p>}
+        </div>
+        {error && <DetailCallout tone="danger">{error}</DetailCallout>}
+      </DetailSheetBody>
+      <DetailSheetFooter>
+        <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={submitting}>Cancel</Button>
+        <Button type="submit" disabled={submitting || overBalance || !destination}>{submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{submitting ? "Requesting…" : "Request withdrawal"}</Button>
+      </DetailSheetFooter>
+    </form>
+  </DetailSheet>;
 }

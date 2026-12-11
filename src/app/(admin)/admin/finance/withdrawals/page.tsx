@@ -2,23 +2,123 @@
 import * as React from "react";
 import Link from "next/link";
 import { type ColumnDef } from "@tanstack/react-table";
-import { Eye } from "lucide-react";
+import { Check, Eye, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DeleteDialog } from "@/components/alert-dialog";
+import {
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetError,
+  DetailSheetFooter,
+  DetailSheetHeader,
+  DetailSheetSkeleton,
+  DetailTimeline,
+} from "@/components/detail-sheet";
 import { humanizeOperation, shortReference } from "@/lib/admin-operations";
 import { useAdminWithdrawals } from "@/hooks/use-admin-finance";
 import type { AdminWithdrawal as Withdrawal, AdminWithdrawalDetail as Detail } from "@/lib/admin-finance-client";
 
-const date=(v?:string|null)=>v?new Intl.DateTimeFormat("en-UG",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(v)):"—";
-const money=(v:string|number,c?:string|null)=>new Intl.NumberFormat("en-UG",{style:"currency",currency:c||"UGX",maximumFractionDigits:2}).format(Number(v));
-const Badge=({value}:{value:string})=><StatusBadge status={value}/>;
-export default function WithdrawalsPage(){const {rows,loading,error,refresh:load,getDetail,decide}=useAdminWithdrawals();const [selected,setSelected]=React.useState<Detail|null>(null),[detailLoading,setDetailLoading]=React.useState(false),[confirm,setConfirm]=React.useState<{item:Detail;action:"approve"|"reject"}|null>(null),[saving,setSaving]=React.useState(false);
-const review=React.useCallback(async(item:Withdrawal)=>{setDetailLoading(true);try{setSelected(await getDetail(item.id))}catch(e){toast.error(e instanceof Error?e.message:"Unable to load withdrawal details.")}finally{setDetailLoading(false)}},[getDetail]);
-const mutate=async()=>{if(!confirm)return;setSaving(true);try{await decide(confirm.item.id,confirm.action);toast.success(confirm.action==="approve"?"Withdrawal approved for payout.":"Withdrawal rejected and reserved funds released.");setConfirm(null);setSelected(null)}catch(e){toast.error(e instanceof Error?e.message:"Withdrawal could not be updated.")}finally{setSaving(false)}};
-const columns=React.useMemo<ColumnDef<Withdrawal>[]>(()=>[{accessorKey:"id",header:"Request",cell:({row})=><button className="font-mono text-xs text-muted-foreground hover:text-foreground" title={row.original.id} onClick={()=>void review(row.original)}>{shortReference(row.original.id)}</button>},{accessorKey:"vendor",header:"Vendor",cell:({row})=><button className="max-w-[190px] truncate text-left font-medium hover:text-primary" onClick={()=>void review(row.original)}>{row.original.vendor.storeName}</button>},{accessorKey:"amount",header:"Amount",cell:({row})=><span className="whitespace-nowrap font-semibold">{money(row.original.amount,row.original.currency)}</span>},{accessorKey:"maskedDestination",header:"Destination",cell:({row})=><span className="block max-w-[180px] truncate" title={row.original.maskedDestination||""}>{row.original.maskedDestination||"—"}</span>},{accessorKey:"status",header:"Status",cell:({row})=><Badge value={row.original.status}/>},{accessorKey:"createdAt",header:"Requested",cell:({row})=>date(row.original.createdAt)},{accessorKey:"updatedAt",header:"Updated",cell:({row})=>date(row.original.updatedAt)},{id:"action",header:"",cell:({row})=><DataTableRowActions actions={[{id:"review",label:"Review withdrawal",icon:Eye,onSelect:()=>void review(row.original)}]}/>}],[review]);
-return <><div className="space-y-6 p-4 md:p-6"><div><h1 className="text-2xl font-semibold tracking-tight">Withdrawals</h1><p className="mt-1 text-sm text-muted-foreground">Review vendor withdrawal requests and payout status.</p></div>{error?<div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700">{error}<Button variant="outline" size="sm" className="ml-3" onClick={()=>void load()}>Try again</Button></div>:<DataTable columns={columns} data={rows} getRowId={r=>r.id} isLoading={loading}/>}</div><Sheet open={!!selected||detailLoading} onOpenChange={open=>!open&&setSelected(null)}><SheetContent className="w-full overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle>Withdrawal review</SheetTitle><SheetDescription>{selected?`Request ${selected.id}`:"Loading request…"}</SheetDescription></SheetHeader>{selected&&<div className="mt-6 space-y-5 text-sm"><div className="grid grid-cols-2 gap-4"><div><p className="text-muted-foreground">Vendor</p><Link href="/admin/vendors" className="font-medium hover:text-primary">{selected.vendor.storeName}</Link><p className="text-xs text-muted-foreground">{selected.vendor.owner.name||selected.vendor.owner.email||"Vendor owner"}</p></div><div><p className="text-muted-foreground">Status</p><Badge value={selected.status}/></div><div><p className="text-muted-foreground">Authoritative amount</p><p className="font-semibold">{money(selected.amount,selected.currency)}</p></div><div><p className="text-muted-foreground">Destination</p><p className="truncate" title={selected.maskedDestination||""}>{selected.maskedDestination||"—"}</p><p className="text-xs text-muted-foreground">{humanizeOperation(selected.destinationType)}</p></div></div><div className="rounded-xl border border-border/60 p-3"><p className="font-medium">Readiness</p>{selected.status==="REQUESTED"?<p className="mt-1 text-xs text-muted-foreground">Approval is available for requested withdrawals. Disbursement readiness is evaluated by the server after approval.</p>:selected.readiness.eligible?<p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">Eligible for the existing server-controlled payout readiness flow.</p>:<ul className="mt-2 list-disc pl-4 text-xs text-amber-700 dark:text-amber-300">{selected.readiness.reasons.map(reason=><li key={reason}>{humanizeOperation(reason)}</li>)}</ul>}</div><div className="grid grid-cols-2 gap-3 text-xs"><p>Requested<br/><span className="text-muted-foreground">{date(selected.createdAt)}</span></p><p>Updated<br/><span className="text-muted-foreground">{date(selected.updatedAt)}</span></p><p>Approved<br/><span className="text-muted-foreground">{date(selected.approvedAt)}</span></p><p>Processed<br/><span className="text-muted-foreground">{date(selected.processedAt)}</span></p></div><p className="text-xs text-muted-foreground">{selected.allocationSummary.activeCount} active reservation allocation(s). Ledger and allocation details are intentionally not exposed.</p><div className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">Provider disbursements are disabled. Approval means approved for payout; it does not send funds or mark this withdrawal completed.</div>{selected.status==="REQUESTED"&&<div className="grid gap-2"><Button onClick={()=>setConfirm({item:selected,action:"approve"})}>Approve withdrawal</Button><Button variant="outline" onClick={()=>setConfirm({item:selected,action:"reject"})}>Reject withdrawal</Button></div>}</div>}</SheetContent></Sheet><DeleteDialog open={!!confirm} onOpenChange={open=>!open&&setConfirm(null)} title="Confirm withdrawal action" description={confirm?.action==="approve"?"Approve this reserved withdrawal for payout? Provider disbursement remains disabled.":"Reject this withdrawal? The existing service will release the reservation and record the Admin action."} itemType="action" variant="warning" isDeleting={saving} onConfirm={mutate}/></>}
+const date = (v?: string | null) => v ? new Intl.DateTimeFormat("en-UG", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(v)) : "—";
+const money = (v: string | number, c: string | null) => new Intl.NumberFormat("en-UG", { style: "currency", currency: c || "UGX", maximumFractionDigits: 2 }).format(Number(v));
+
+function timeline(item: Detail) {
+  const events = [{ label: "Requested", at: item.createdAt }];
+  if (item.rejectedAt) return [...events, { label: "Rejected", at: item.rejectedAt }];
+  if (item.cancelledAt) return [...events, { label: "Cancelled", at: item.cancelledAt }];
+  return [...events, { label: "Approved", at: item.approvedAt }, { label: "Ready for payout", at: item.readyAt }, { label: "Processed", at: item.processedAt }];
+}
+
+export default function WithdrawalsPage() {
+  const { rows, loading, error, refresh: load, detail, decide } = useAdminWithdrawals();
+  const [confirm, setConfirm] = React.useState<{ item: Detail; action: "approve" | "reject" } | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const { open: openDetail } = detail;
+  const review = React.useCallback((item: Withdrawal) => void openDetail(item.id), [openDetail]);
+  const mutate = async () => {
+    if (!confirm) return;
+    setSaving(true);
+    try {
+      await decide(confirm.item.id, confirm.action);
+      toast.success(confirm.action === "approve" ? "Withdrawal approved for payout." : "Withdrawal rejected.");
+      setConfirm(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Withdrawal could not be updated.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const columns = React.useMemo<ColumnDef<Withdrawal>[]>(() => [
+    { accessorKey: "id", header: "Request", cell: ({ row }) => <button className="font-mono text-xs text-muted-foreground hover:text-foreground" title={row.original.id} onClick={() => review(row.original)}>{shortReference(row.original.id)}</button> },
+    { accessorKey: "vendor", header: "Vendor", cell: ({ row }) => <button className="max-w-[190px] truncate text-left font-medium hover:text-primary" onClick={() => review(row.original)}>{row.original.vendor.storeName}</button> },
+    { accessorKey: "amount", header: "Amount", cell: ({ row }) => <span className="whitespace-nowrap font-semibold">{money(row.original.amount, row.original.currency)}</span> },
+    { accessorKey: "maskedDestination", header: "Destination", cell: ({ row }) => <span className="block max-w-[180px] truncate" title={row.original.maskedDestination || ""}>{row.original.maskedDestination || "—"}</span> },
+    { accessorKey: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    { accessorKey: "createdAt", header: "Requested", cell: ({ row }) => date(row.original.createdAt) },
+    { accessorKey: "updatedAt", header: "Updated", cell: ({ row }) => date(row.original.updatedAt) },
+    { id: "action", header: "", cell: ({ row }) => <DataTableRowActions actions={[{ id: "review", label: "Review withdrawal", icon: Eye, onSelect: () => review(row.original) }]} /> },
+  ], [review]);
+  const selected = detail.data;
+
+  return <>
+    <div className="space-y-6 p-4 md:p-6">
+      <div><h1 className="text-2xl font-semibold tracking-tight">Withdrawals</h1><p className="mt-1 text-sm text-muted-foreground">Review vendor withdrawal requests and payout status.</p></div>
+      {error ? <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700">{error}<Button variant="outline" size="sm" className="ml-3" onClick={() => void load()}>Try again</Button></div> : <DataTable columns={columns} data={rows} getRowId={r => r.id} isLoading={loading} />}
+    </div>
+    <DetailSheet open={detail.isOpen} onOpenChange={open => !open && detail.close()}>
+      <DetailSheetHeader
+        eyebrow="Withdrawal request"
+        title={selected?.vendor.storeName ?? "Loading request…"}
+        description={detail.id ? <span className="font-mono text-xs">{detail.id}</span> : undefined}
+        badges={selected && <StatusBadge status={selected.status} />}
+      />
+      <DetailSheetBody>
+        {detail.error ? <DetailSheetError message={detail.error} onRetry={() => void detail.retry()} /> : !selected ? <DetailSheetSkeleton /> : <>
+          <DetailHero
+            label="Authoritative amount"
+            value={money(selected.amount, selected.currency)}
+            meta={<>To {selected.maskedDestination || "an unspecified destination"}{selected.destinationType && <> · {humanizeOperation(selected.destinationType)}</>}</>}
+          />
+          {selected.status === "REQUESTED"
+            ? <DetailCallout tone="info" title="Awaiting your decision">Approval reserves this request for payout. Disbursement readiness is evaluated by the server after approval.</DetailCallout>
+            : selected.readiness.eligible
+              ? <DetailCallout tone="success" title="Eligible for payout">This request meets the server-controlled payout readiness checks.</DetailCallout>
+              : selected.readiness.reasons.length > 0 && <DetailCallout tone="warning" title="Not ready for payout"><ul className="list-disc space-y-0.5 pl-4">{selected.readiness.reasons.map(reason => <li key={reason}>{humanizeOperation(reason)}</li>)}</ul></DetailCallout>}
+          <DetailSection title="Vendor" action={<Link href="/admin/vendors" className="font-medium text-primary hover:underline">Open vendors</Link>}>
+            <DetailList>
+              <DetailItem label="Store">{selected.vendor.storeName}</DetailItem>
+              <DetailItem label="Store status"><StatusBadge status={selected.vendor.status} /></DetailItem>
+              <DetailItem label="Owner">{selected.vendor.owner.name}</DetailItem>
+              <DetailItem label="Email" copyValue={selected.vendor.owner.email}>{selected.vendor.owner.email}</DetailItem>
+            </DetailList>
+          </DetailSection>
+          <DetailSection title="Timeline">
+            <DetailTimeline events={timeline(selected)} format={date} />
+          </DetailSection>
+          <DetailSection title="Ledger">
+            <DetailList>
+              <DetailItem label="Active reservations">{String(selected.allocationSummary.activeCount)}</DetailItem>
+              <DetailItem label="Request ID" mono copyValue={selected.id}>{shortReference(selected.id)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+          <DetailCallout tone="neutral">Provider disbursements are disabled. Approval means approved for payout; it does not send funds or mark this withdrawal completed.</DetailCallout>
+        </>}
+      </DetailSheetBody>
+      <DetailSheetFooter>
+        {selected?.status === "REQUESTED" ? <>
+          <Button variant="outline" onClick={() => setConfirm({ item: selected, action: "reject" })}><X />Reject</Button>
+          <Button onClick={() => setConfirm({ item: selected, action: "approve" })}><Check />Approve withdrawal</Button>
+        </> : <Button variant="outline" onClick={detail.close}>Close</Button>}
+      </DetailSheetFooter>
+    </DetailSheet>
+    <DeleteDialog open={!!confirm} onOpenChange={open => !open && setConfirm(null)} title={confirm?.action === "approve" ? "Approve this withdrawal?" : "Reject this withdrawal?"} description={confirm?.action === "approve" ? `Approve ${money(confirm.item.amount, confirm.item.currency)} for ${confirm.item.vendor.storeName}? Provider disbursement remains disabled.` : "The existing service will release the reservation and record the Admin action."} itemType="action" variant="warning" isDeleting={saving} onConfirm={mutate} />
+  </>;
+}

@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useDetailLoader } from "@/hooks/use-detail-loader";
 import {
   adminFinanceClient,
   adminPaymentOperationsClient,
@@ -18,17 +19,22 @@ import {
 export function useAdminPaymentAttempts() {
   const load = useCallback((signal: AbortSignal) => adminFinanceClient.listPaymentAttempts(signal), []);
   const { data, loading, error, refresh } = useAsyncResource(load, "Unable to load payment attempts.");
-  return { rows: data ?? [], loading, error, refresh, getDetail: adminFinanceClient.getPaymentAttempt };
+  const detail = useDetailLoader(adminFinanceClient.getPaymentAttempt, "Unable to load payment details.");
+  return { rows: data ?? [], loading, error, refresh, detail };
 }
 
 export function useAdminWithdrawals() {
   const load = useCallback((signal: AbortSignal) => adminFinanceClient.listWithdrawals(signal), []);
   const { data, loading, error, refresh } = useAsyncResource(load, "Unable to load withdrawal requests.");
+  const detail = useDetailLoader(adminFinanceClient.getWithdrawal, "Unable to load withdrawal details.");
+  const { close } = detail;
+  /** Decides the withdrawal, closes its detail, and reloads the list. */
   const decide = useCallback(async (withdrawalId: string, action: WithdrawalDecision) => {
     await adminFinanceClient.decideWithdrawal(withdrawalId, action);
+    close();
     await refresh();
-  }, [refresh]);
-  return { rows: data ?? [], loading, error, refresh, getDetail: adminFinanceClient.getWithdrawal, decide };
+  }, [close, refresh]);
+  return { rows: data ?? [], loading, error, refresh, detail, decide };
 }
 
 export function useAdminFinancialExceptions() {

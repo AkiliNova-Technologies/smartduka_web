@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
+import { DetailCallout, DetailItem, DetailList, DetailSection, DetailSheet, DetailSheetBody, DetailSheetFooter, DetailSheetHeader } from "@/components/detail-sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { DeleteDialog } from "@/components/alert-dialog";
 import { humanizeOperation, shortReference } from "@/lib/admin-operations";
@@ -26,7 +27,37 @@ export default function FinancialExceptionsPage(){
  const flagColumns=React.useMemo<ColumnDef<Flag>[]>(()=>[{accessorKey:"category",header:"Category",cell:({row})=><button className="max-w-[260px] truncate text-left font-medium hover:text-primary" onClick={()=>setSelected(row.original)}>{humanizeOperation(row.original.category)}</button>},{accessorKey:"scope",header:"Scope",cell:({row})=>humanizeOperation(row.original.scope)},{accessorKey:"severity",header:"Severity",cell:({row})=><Badge value={row.original.severity}/>},{accessorKey:"reason",header:"Reason",cell:({row})=><span className="block max-w-[240px] truncate" title={row.original.reason}>{row.original.reason}</span>},{accessorKey:"createdAt",header:"Raised",cell:({row})=>date(row.original.createdAt)},{id:"action",header:"",cell:({row})=><DataTableRowActions actions={[{id:"review",label:"Review risk flag",icon:Eye,onSelect:()=>setSelected(row.original)}]}/>}],[]);
  const isFinding=tab==="reconciliation"; const current=selected as Finding|undefined;const repairable=!!current&&"type"in current&&["PAYMENT_COMPLETED_LEDGER_MISSING","EARNINGS_RELEASE_MISSING","EARNINGS_AVAILABLE_MISSING","REVERSAL_ADJUSTMENT_MISSING"].includes(current.type);
  return <><div className="space-y-6 p-4 md:p-6"><div><h1 className="text-2xl font-semibold tracking-tight">Financial exceptions</h1><p className="mt-1 text-sm text-muted-foreground">Review reconciliation findings and Admin-only risk flags. This workspace does not approve withdrawals or investigate payments.</p></div>{error?<div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700"><p>{error}</p><Button variant="outline" size="sm" className="mt-3" onClick={()=>void load()}>Try again</Button></div>:<DataTable columns={(isFinding?findingColumns:flagColumns) as ColumnDef<Finding | Flag>[]} data={(isFinding?findings:flags) as Array<Finding | Flag>} getRowId={(r)=>r.id} isLoading={loading} renderTabs={<div className="flex flex-wrap gap-2" role="tablist" aria-label="Financial exception types"><Button variant={isFinding?"default":"outline"} size="sm" className="rounded-lg" role="tab" aria-selected={isFinding} onClick={()=>setTab("reconciliation")}>Reconciliation <span className="ml-1 opacity-70">{findings.length}</span></Button><Button variant={!isFinding?"default":"outline"} size="sm" className="rounded-lg" role="tab" aria-selected={!isFinding} onClick={()=>setTab("risk")}>Risk flags <span className="ml-1 opacity-70">{flags.length}</span></Button></div>}/>}</div>
- <Sheet open={!!selected} onOpenChange={o=>!o&&setSelected(null)}><SheetContent className="w-full overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle>{isFinding?"Reconciliation finding":"Risk flag"}</SheetTitle><SheetDescription>Reference <span className="font-mono">{selected?.id}</span></SheetDescription></SheetHeader>{selected&&<div className="mt-6 space-y-5 text-sm">{isFinding?<><div className="grid grid-cols-2 gap-3"><div><p className="text-muted-foreground">Domain</p><p>{humanizeOperation((selected as Finding).domain)}</p></div><div><p className="text-muted-foreground">Severity</p><Badge value={(selected as Finding).severity}/></div><div><p className="text-muted-foreground">Entity</p><p>{humanizeOperation((selected as Finding).entityType)}</p></div><div><p className="text-muted-foreground">Reference</p><p className="font-mono text-xs" title={(selected as Finding).entityId}>{shortReference((selected as Finding).entityId)}</p></div></div><p className="font-medium">{humanizeOperation((selected as Finding).type)}</p>{(selected as Finding).metadata&&<details className="rounded-lg border p-3 text-xs text-muted-foreground"><summary className="cursor-pointer">Technical metadata</summary><pre className="mt-2 whitespace-pre-wrap break-words">{JSON.stringify((selected as Finding).metadata,null,2)}</pre></details>}</>:<><div className="grid grid-cols-2 gap-3"><div><p className="text-muted-foreground">Scope</p><p>{humanizeOperation((selected as Flag).scope)}</p></div><div><p className="text-muted-foreground">Severity</p><Badge value={(selected as Flag).severity}/></div></div><p className="font-medium">{humanizeOperation((selected as Flag).category)}</p><p className="whitespace-pre-wrap break-words">{(selected as Flag).reason}</p></>}<Textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Resolution note (required for resolve, ignore, or dismiss)"/>{isFinding?<div className="grid gap-2"><Button onClick={()=>setConfirm({item:selected,action:"RESOLVED"})}>Resolve</Button><Button variant="outline" onClick={()=>setConfirm({item:selected,action:"IGNORED"})}>Ignore with note</Button>{repairable&&<Button variant="outline" onClick={()=>setConfirm({item:selected,action:"repair"})}>Run deterministic repair</Button>}</div>:<div className="grid gap-2"><Button onClick={()=>setConfirm({item:selected,action:"RESOLVED"})}>Resolve</Button><Button variant="outline" onClick={()=>setConfirm({item:selected,action:"DISMISSED"})}>Dismiss</Button></div>}</div>}</SheetContent></Sheet>
+ <DetailSheet open={!!selected} onOpenChange={o=>!o&&setSelected(null)}>
+  <DetailSheetHeader eyebrow={isFinding?"Reconciliation finding":"Risk flag"} title={selected?humanizeOperation(isFinding?(selected as Finding).type:(selected as Flag).category):""} description={selected?<span className="font-mono text-xs">{selected.id}</span>:undefined} badges={selected&&<><Badge value={selected.severity}/><Badge value={selected.status}/></>}/>
+  {selected&&<DetailSheetBody>
+   {isFinding?<>
+    {repairable&&<DetailCallout tone="info" title="Automatic repair available">The server can repair this finding deterministically and will audit the result.</DetailCallout>}
+    <DetailSection title="Affected record"><DetailList>
+     <DetailItem label="Domain">{humanizeOperation((selected as Finding).domain)}</DetailItem>
+     <DetailItem label="Entity">{humanizeOperation((selected as Finding).entityType)}</DetailItem>
+     <DetailItem label="Reference" mono copyValue={(selected as Finding).entityId}>{shortReference((selected as Finding).entityId)}</DetailItem>
+     <DetailItem label="Detected">{date((selected as Finding).detectedAt)}</DetailItem>
+    </DetailList></DetailSection>
+    {(selected as Finding).metadata!=null&&<details className="group rounded-xl border text-xs"><summary className="cursor-pointer px-4 py-3 font-medium text-muted-foreground hover:text-foreground">Technical metadata</summary><pre className="max-h-72 overflow-auto border-t bg-muted/40 px-4 py-3 whitespace-pre-wrap break-words">{JSON.stringify((selected as Finding).metadata,null,2)}</pre></details>}
+   </>:<>
+    <DetailSection title="Flag"><DetailList>
+     <DetailItem label="Scope">{humanizeOperation((selected as Flag).scope)}</DetailItem>
+     <DetailItem label="Raised">{date((selected as Flag).createdAt)}</DetailItem>
+     {(selected as Flag).vendorId&&<DetailItem label="Vendor" mono copyValue={(selected as Flag).vendorId}>{shortReference((selected as Flag).vendorId)}</DetailItem>}
+     {(selected as Flag).orderId&&<DetailItem label="Order" mono copyValue={(selected as Flag).orderId}>{shortReference((selected as Flag).orderId)}</DetailItem>}
+     <DetailItem label="Reason" stacked>{(selected as Flag).reason}</DetailItem>
+    </DetailList></DetailSection>
+   </>}
+   <DetailSection title="Resolution note" description={isFinding?"Required to resolve or ignore. Not needed for a repair.":"Required to resolve or dismiss."}>
+    <Label htmlFor="exception-note" className="sr-only">Resolution note</Label>
+    <Textarea id="exception-note" value={reason} onChange={e=>setReason(e.target.value)} placeholder="What did you check, and why is this the right outcome?"/>
+   </DetailSection>
+  </DetailSheetBody>}
+  {selected&&<DetailSheetFooter>
+   {isFinding?<>{repairable&&<Button variant="outline" onClick={()=>setConfirm({item:selected,action:"repair"})}>Run repair</Button>}<Button variant="outline" onClick={()=>setConfirm({item:selected,action:"IGNORED"})}>Ignore</Button><Button onClick={()=>setConfirm({item:selected,action:"RESOLVED"})}>Resolve</Button></>
+   :<><Button variant="outline" onClick={()=>setConfirm({item:selected,action:"DISMISSED"})}>Dismiss</Button><Button onClick={()=>setConfirm({item:selected,action:"RESOLVED"})}>Resolve</Button></>}
+  </DetailSheetFooter>}
+ </DetailSheet>
  <DeleteDialog open={!!confirm} onOpenChange={o=>!o&&setConfirm(null)} title="Confirm financial operation" description={confirm?.action==="repair"?"Run the service’s deterministic repair for this finding? The server will audit the result.":"Record this authorized exception transition with the supplied note?"} itemType="action" variant="warning" isDeleting={saving} onConfirm={async()=>{if(confirm)await mutate(confirm.action,confirm.item)}}/>
  </>;
 }

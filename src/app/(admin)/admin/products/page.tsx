@@ -9,13 +9,17 @@ import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/data-table";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
+import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import { useProducts } from "@/hooks/use-products";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminMetricCard } from "@/components/admin/admin-metric-card";
@@ -179,117 +183,47 @@ export default function AdminProductsPage() {
         getSearchText={(product) => [product.name, product.brand, product.slug, product.vendor?.storeName].filter(Boolean).join(" ")}
       />
 
-      <Sheet
+      <DetailSheet
         open={!!selectedProduct}
         onOpenChange={(open) => !open && setSelectedProduct(null)}>
         {selectedProduct && (
-          <SheetContent
-            side="right"
-            className="w-full sm:max-w-md bg-card border-l border-border/60 p-6 overflow-y-auto">
-            <SheetHeader className="text-left px-0">
-              <SheetTitle className="text-base font-medium">
-                {selectedProduct.name}
-              </SheetTitle>
-              <SheetDescription className="text-xs font-mono text-muted-foreground">
-                ID: {selectedProduct.id}
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="space-y-5 mt-6">
-              <div className="relative w-full aspect-square max-w-[280px] mx-auto rounded-2xl bg-muted border border-border/40 overflow-hidden">
-                {(() => {
-                  const imgUrl = getProductImage(selectedProduct);
-                  return (
-                    <div className="relative w-full aspect-square max-w-[280px] mx-auto rounded-2xl bg-muted border border-border/40 overflow-hidden">
-                      <MediaImage src={imgUrl} fallback={PRODUCT_IMAGE_FALLBACK} alt={selectedProduct.name} fill sizes="280px" className="object-cover" fallbackClassName="object-contain p-[18%]" />
-                    </div>
-                  );
-                })()}
+          <>
+            <DetailSheetHeader
+              eyebrow={selectedProduct.vendor?.storeName ? `Product · ${selectedProduct.vendor.storeName}` : "Product"}
+              title={selectedProduct.name}
+              description={selectedProduct.category?.name}
+              badges={<StatusBadge status={selectedProduct.status} />}
+            />
+            <DetailSheetBody>
+              <div className="relative mx-auto aspect-square w-full max-w-xs overflow-hidden rounded-2xl border bg-muted">
+                <MediaImage src={getProductImage(selectedProduct)} fallback={PRODUCT_IMAGE_FALLBACK} alt={selectedProduct.name} fill sizes="320px" className="object-cover" fallbackClassName="object-contain p-[18%]" />
               </div>
-
-              <div className="grid grid-cols-1 gap-3 bg-muted/40 p-3.5 border border-border/40 rounded-xl">
-                <div className="flex space-y-0.5 items-center justify-between">
-                  <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">
-                    Price
-                  </span>
-                  <span className="font-medium text-foreground text-sm">
-                    UGX {selectedProduct.basePrice.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex space-y-0.5 items-center justify-between">
-                  <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">
-                    Stock
-                  </span>
-                  <span className="font-medium text-foreground text-sm">
-                    {selectedProduct.inventoryCount ?? 0} units
-                  </span>
-                </div>
-                <div className="flex space-y-0.5 items-center justify-between">
-                  <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">
-                    Status
-                  </span>
-                  <span className="font-medium text-foreground text-sm">
-                    {selectedProduct.status || "Unknown"}
-                  </span>
-                </div>
-                <div className="flex space-y-0.5 items-center justify-between">
-                  <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">
-                    Brand
-                  </span>
-                  <span className="font-medium text-foreground text-sm">
-                    {selectedProduct.brand || "—"}
-                  </span>
-                </div>
-              </div>
-
+              <DetailHero
+                label="Base price"
+                value={`UGX ${selectedProduct.basePrice.toLocaleString("en-UG")}`}
+                meta={`${selectedProduct.inventoryCount ?? 0} units in stock`}
+              />
+              <DetailSection title="Catalog">
+                <DetailList>
+                  <DetailItem label={<span className="inline-flex items-center gap-2"><Store className="size-3.5" />Store</span>}>{selectedProduct.vendor?.storeName}</DetailItem>
+                  <DetailItem label="Category">{selectedProduct.category?.name}</DetailItem>
+                  <DetailItem label="Brand">{selectedProduct.brand}</DetailItem>
+                  <DetailItem label="SKU" mono copyValue={selectedProduct.sku || null}>{selectedProduct.sku}</DetailItem>
+                  <DetailItem label="Product ID" mono copyValue={selectedProduct.id}>{selectedProduct.id}</DetailItem>
+                </DetailList>
+              </DetailSection>
               {selectedProduct.description && (
-                <div className="space-y-1">
-                  <h4 className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                    Description
-                  </h4>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {selectedProduct.description}
-                  </p>
-                </div>
+                <DetailSection title="Description">
+                  <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">{selectedProduct.description}</p>
+                </DetailSection>
               )}
-
-              <div className="space-y-2 border-t border-border/40 pt-3">
-                <div className="flex justify-between items-center py-0.5 text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5" />
-                    Store
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {selectedProduct.vendor?.storeName || "Unknown"}
-                  </span>
-                </div>
-                {selectedProduct.category && (
-                  <div className="flex justify-between items-center py-0.5 text-xs">
-                    <span className="text-muted-foreground">Category</span>
-                    <span className="font-medium text-foreground">
-                      {selectedProduct.category.name}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center py-0.5 text-xs">
-                  <span className="text-muted-foreground">SKU</span>
-                  <span className="font-medium text-foreground font-mono">
-                    {selectedProduct.sku || "—"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 border-t border-border/40 pt-4 mt-6">
-              <button
-                onClick={() => setSelectedProduct(null)}
-                className="w-full h-10 rounded-xl text-xs font-medium border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer">
-                Close
-              </button>
-            </div>
-          </SheetContent>
+            </DetailSheetBody>
+            <DetailSheetFooter>
+              <Button variant="outline" onClick={() => setSelectedProduct(null)}>Close</Button>
+            </DetailSheetFooter>
+          </>
         )}
-      </Sheet>
+      </DetailSheet>
     </div>
   );
 }

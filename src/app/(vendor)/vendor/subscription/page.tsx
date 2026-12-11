@@ -3,16 +3,17 @@ import * as React from "react";
 import { Check, CircleDollarSign, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailHero,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import { DataTable } from "@/components/data-table";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 import { ResourceUsageGrid } from "@/components/vendor/resource-usage";
@@ -321,59 +322,54 @@ export default function SubscriptionPage() {
           </section>
         </>
       )}
-      <Sheet
+      <DetailSheet
+        side="bottom"
+        size="md"
+        // A bottom sheet on phones; a side panel from the small breakpoint up.
+        className="max-h-[90dvh] rounded-t-2xl sm:inset-y-0 sm:right-0 sm:left-auto sm:max-h-none sm:rounded-none sm:border-t-0 sm:border-l"
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open && !busy) setSelected(null);
         }}>
-        <SheetContent
-          side="bottom"
-          className="max-h-[90vh] overflow-y-auto rounded-t-2xl sm:inset-y-0 sm:right-0 sm:left-auto sm:w-full sm:max-w-md sm:rounded-none">
-          <SheetHeader>
-            <SheetTitle>Confirm your plan</SheetTitle>
-            <SheetDescription>
-              We’ll send an MTN mobile-money prompt for this subscription.
-            </SheetDescription>
-          </SheetHeader>
-          {selected && (
-            <div className="space-y-5 px-4">
-              <div className="rounded-xl bg-muted p-4">
-                <strong>{selected.name}</strong>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {money(String(billingInterval === "YEARLY" ? selected.yearlyPrice : selected.monthlyPrice))} · {billingInterval === "YEARLY" ? "Yearly" : "Monthly"} billing
-                </p>
-              </div>
-              <label
-                className="block text-sm font-medium"
-                htmlFor="subscription-phone">
-                MTN mobile-money number
-                <Input
-                  id="subscription-phone"
-                  className="mt-2"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              <p className="text-sm text-muted-foreground">
-                Access activates only after confirmed payment.
+        <DetailSheetHeader
+          eyebrow="Subscription"
+          title="Confirm your plan"
+          description="We’ll send an MTN mobile-money prompt to the number below."
+        />
+        {selected && (
+          <DetailSheetBody>
+            <DetailHero
+              label={selected.name}
+              value={money(String(billingInterval === "YEARLY" ? selected.yearlyPrice : selected.monthlyPrice))}
+              meta={`${billingInterval === "YEARLY" ? "Yearly" : "Monthly"} billing`}
+            />
+            <div className="space-y-2">
+              <Label htmlFor="subscription-phone">MTN mobile-money number</Label>
+              <Input
+                id="subscription-phone"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                disabled={busy}
+                aria-describedby="subscription-phone-hint"
+              />
+              <p id="subscription-phone-hint" className="text-xs text-muted-foreground">
+                Approve the prompt on this phone to complete payment.
               </p>
             </div>
-          )}
-          <SheetFooter>
-            <Button
-              className="w-full rounded-full"
-              disabled={busy}
-              onClick={() => void pay()}>
-              {busy
-                ? "Sending payment request…"
-                : `Request payment for ${selected ? money(String(billingInterval === "YEARLY" ? selected.yearlyPrice : selected.monthlyPrice)) : ""}`}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+            <DetailCallout tone="info">Access activates only after the payment is confirmed.</DetailCallout>
+          </DetailSheetBody>
+        )}
+        <DetailSheetFooter>
+          <Button variant="outline" disabled={busy} onClick={() => setSelected(null)}>Cancel</Button>
+          <Button disabled={busy} onClick={() => void pay()}>
+            {busy
+              ? "Sending payment request…"
+              : `Request payment${selected ? ` of ${money(String(billingInterval === "YEARLY" ? selected.yearlyPrice : selected.monthlyPrice))}` : ""}`}
+          </Button>
+        </DetailSheetFooter>
+      </DetailSheet>
       {notice && (
         <p
           className="rounded-xl bg-muted p-3 text-sm text-muted-foreground"

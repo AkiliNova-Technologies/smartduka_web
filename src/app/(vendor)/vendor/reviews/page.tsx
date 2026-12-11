@@ -20,13 +20,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+} from "@/components/detail-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MediaImage } from "@/components/marketplace/media-image";
@@ -500,94 +499,85 @@ function ReviewDetailsSheet({
   };
 
   return (
-    <Sheet open={Boolean(review)} onOpenChange={handleOpenChange}>
+    <DetailSheet open={Boolean(review)} onOpenChange={handleOpenChange}>
       {review && (
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>
-              {kind === "product"
-                ? review.product?.name || "Product review"
-                : "Shop review"}
-            </SheetTitle>
-            <SheetDescription>
-              {review.user.name || "Customer"} · Submitted{" "}
-              {date(review.createdAt)} · {statusLabel(review.status)}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="space-y-5 px-4 pb-4">
-            <Rating value={review.rating} label />
-            {review.title && <p className="font-medium">{review.title}</p>}
-            <p className="whitespace-pre-wrap text-sm leading-6 text-foreground">
-              {review.comment || "No written feedback."}
-            </p>
+        <>
+          <DetailSheetHeader
+            eyebrow={kind === "product" ? "Product review" : "Shop review"}
+            title={kind === "product" ? review.product?.name || "Product review" : "Your shop"}
+            description={<>{review.user.name || "Customer"} · {date(review.createdAt)}</>}
+            badges={<StatusBadge status={review.status} label={statusLabel(review.status)} />}
+          />
+          <DetailSheetBody>
+            <figure className="space-y-3 rounded-xl border bg-muted/30 p-4">
+              <Rating value={review.rating} label />
+              {review.title && <p className="font-semibold">{review.title}</p>}
+              <blockquote className="whitespace-pre-wrap leading-6 text-foreground">
+                {review.comment || <span className="text-muted-foreground">No written feedback.</span>}
+              </blockquote>
+              <figcaption className="text-xs text-muted-foreground">— {review.user.name || "Customer"}</figcaption>
+            </figure>
             {review.imageUrls?.length ? (
-              <div>
-                <p className="mb-2 text-sm font-medium">Customer photos</p>
-                <div className="grid grid-cols-2 gap-2">
+              <DetailSection title="Customer photos">
+                <div className="grid grid-cols-3 gap-2">
                   {review.imageUrls.map((url) => (
-                    <div
+                    <a
                       key={url}
-                      className="relative aspect-square overflow-hidden rounded-lg bg-muted">
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative aspect-square overflow-hidden rounded-lg bg-muted ring-offset-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                       <MediaImage
                         src={url}
                         fallback={PRODUCT_IMAGE_FALLBACK}
                         alt="Customer review photo"
                         fill
-                        sizes="(max-width: 640px) 45vw, 220px"
+                        sizes="(max-width: 640px) 30vw, 160px"
                         className="object-cover"
                       />
-                    </div>
+                    </a>
                   ))}
                 </div>
-              </div>
+              </DetailSection>
             ) : null}
             {existingReply && (
-              <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Your official reply
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-sm">
+              <DetailSection title="Your official reply">
+                <p className="whitespace-pre-wrap rounded-xl border-l-2 border-primary bg-primary/5 px-4 py-3">
                   {existingReply.body}
                 </p>
-              </div>
+              </DetailSection>
             )}
-            <form onSubmit={saveReply} className="space-y-2">
-              <Label htmlFor="vendor-review-reply">
-                {existingReply ? "Edit your reply" : "Reply to this review"}
-              </Label>
-              <textarea
-                id="vendor-review-reply"
-                value={reply}
-                onChange={(event) => setReply(event.target.value)}
-                maxLength={2000}
-                required
-                className="min-h-28 w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                placeholder="Write an official reply"
-              />
-              <Button
-                type="submit"
-                disabled={saving || !reply.trim()}
-                className="rounded-xl">
-                <MessageSquareReply className="size-4" />
-                {saving
-                  ? "Saving…"
-                  : existingReply
-                    ? "Update reply"
-                    : "Post reply"}
-              </Button>
-            </form>
-            <div className="border-t border-border/60 pt-4">
+            <DetailSection
+              title={existingReply ? "Edit your reply" : "Reply publicly"}
+              description="Replies appear under the review on your shop and product pages.">
+              <form id="vendor-review-reply-form" onSubmit={saveReply} className="space-y-1.5">
+                <Label htmlFor="vendor-review-reply" className="sr-only">
+                  {existingReply ? "Edit your reply" : "Reply to this review"}
+                </Label>
+                <textarea
+                  id="vendor-review-reply"
+                  value={reply}
+                  onChange={(event) => setReply(event.target.value)}
+                  maxLength={2000}
+                  required
+                  className="min-h-28 w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder="Thank the customer and address their feedback"
+                />
+                <p className="text-right text-xs text-muted-foreground tabular-nums">{reply.length}/2000</p>
+              </form>
+            </DetailSection>
+            <div className="border-t pt-4">
               {showReport ? (
                 <div className="space-y-2">
                   <Label htmlFor="review-report-reason">
-                    Why should this review be reviewed?
+                    Why should Mezora moderate this review?
                   </Label>
                   <Input
                     id="review-report-reason"
                     value={reportReason}
                     onChange={(event) => setReportReason(event.target.value)}
                     maxLength={1000}
-                    placeholder="Describe the issue"
+                    placeholder="For example: abusive language, or not about this purchase"
                   />
                   <div className="flex gap-2">
                     <Button
@@ -597,33 +587,34 @@ function ReviewDetailsSheet({
                       onClick={() => void reportReview()}>
                       Submit report
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowReport(false)}>
+                    <Button variant="ghost" size="sm" onClick={() => setShowReport(false)}>
                       Cancel
                     </Button>
                   </div>
                 </div>
               ) : (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  className="rounded-xl"
+                  className="text-muted-foreground"
                   onClick={() => setShowReport(true)}>
                   <Flag className="size-4" />
-                  Report review
+                  Report this review
                 </Button>
               )}
             </div>
-          </div>
-          <SheetFooter className="border-t border-border/60">
+          </DetailSheetBody>
+          <DetailSheetFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
             </Button>
-          </SheetFooter>
-        </SheetContent>
+            <Button type="submit" form="vendor-review-reply-form" disabled={saving || !reply.trim()}>
+              <MessageSquareReply className="size-4" />
+              {saving ? "Saving…" : existingReply ? "Update reply" : "Post reply"}
+            </Button>
+          </DetailSheetFooter>
+        </>
       )}
-    </Sheet>
+    </DetailSheet>
   );
 }

@@ -22,12 +22,17 @@ import { PromotionSheet } from "@/components/vendor/marketing/promotion-sheet";
 import { useVendorMarketingList } from "@/hooks/use-vendor-marketing";
 import type { VendorEntitlement } from "@/lib/vendor-promotions-client";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  DetailCallout,
+  DetailHero,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  DetailSheet,
+  DetailSheetBody,
+  DetailSheetFooter,
+  DetailSheetHeader,
+  DetailTimeline,
+} from "@/components/detail-sheet";
 
 type Payment = {
   status: string;
@@ -542,83 +547,82 @@ function Details({
             : campaign.status === "SCHEDULED"
               ? "This campaign is scheduled and will activate automatically."
               : null;
-  const section = (title: string, rows: [string, string][]) => (
-    <section>
-      <h3 className="font-medium">{title}</h3>
-      <dl className="mt-3 space-y-3">
-        {rows.map(([a, b]) => (
-          <div
-            key={a}
-            className="flex items-start justify-between gap-4 text-sm">
-            <dt className="text-muted-foreground">{a}</dt>
-            <dd className="text-right font-medium break-all">{b}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+  const noticeTone = !campaign
+    ? "info"
+    : campaign.payment?.status === "REVERSED" || campaign.status === "REVIEW_REQUIRED" || ["FAILED", "EXPIRED", "CANCELLED"].includes(campaign.payment?.status ?? "")
+      ? "danger"
+      : campaign.payment?.status === "PENDING" || campaign.payment?.status === "CONFIRMATION_DELAYED"
+        ? "warning"
+        : "info";
+  const credit = campaign ? Number(campaign.creditApplied) : 0;
   return (
-    <Sheet open={!!campaign} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Campaign details</SheetTitle>
-          <SheetDescription>{campaign?.id.slice(0, 8)}</SheetDescription>
-        </SheetHeader>
-        {campaign && (
-          <div className="space-y-6 px-4 pb-6">
-            {section("Summary", [
-              ["Campaign ID", campaign.id],
-              ["Target type", label(campaign.targetType)],
-              ["Target", campaign.targetName],
-              ["Campaign status", label(campaign.status)],
-              ["Delivery status", label(campaign.fulfillmentStatus)],
-              ["Payment status", paymentLabel(campaign)],
-            ])}
-            {section("Schedule", [
-              ["Requested start", date(campaign.requestedStartAt)],
-              ["Effective start", date(campaign.startAt)],
-              ["End", date(campaign.endAt)],
-              ["Duration", `${campaign.durationDays} days`],
-            ])}
-            {queued(campaign) && (
-              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                This promotion was scheduled after another campaign for the same
-                target.
-              </p>
-            )}
-            {section("Pricing", [
-              ["Daily rate", money(campaign.dailyRate)],
-              ["Duration", `${campaign.durationDays} days`],
-              ["Service value", money(campaign.subtotal)],
-              [
-                "Promotional credit applied",
-                `- ${money(campaign.creditApplied)}`,
-              ],
-              ["Cash amount", money(campaign.amountDue)],
-            ])}
-            {section("Payment details", [
-              [
-                "Provider",
-                campaign.payment ? label(campaign.payment.provider) : "—",
-              ],
-              ["Payment status", paymentLabel(campaign)],
-              ["Masked provider reference", campaign.payment?.reference ?? "—"],
-              [
-                "Last checked",
-                date(campaign.payment?.lastChecked ?? null, true),
-              ],
-            ])}
-            {notice && (
-              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                {notice}
-              </p>
-            )}
-            <Button asChild variant="outline" className="w-full rounded-full">
-              <Link href={campaign.viewPath}>View homepage placement</Link>
-            </Button>
-          </div>
+    <DetailSheet open={!!campaign} onOpenChange={onOpenChange}>
+      <DetailSheetHeader
+        eyebrow={campaign ? `${label(campaign.targetType)} promotion` : "Promotion"}
+        title={campaign?.targetName ?? ""}
+        description={campaign ? <span className="font-mono text-xs">{campaign.id}</span> : undefined}
+        badges={campaign && (
+          <>
+            <StatusBadge status={campaign.status} />
+            <StatusBadge status={campaign.payment?.status ?? campaign.status} label={paymentLabel(campaign)} />
+          </>
         )}
-      </SheetContent>
-    </Sheet>
+      />
+      {campaign && (
+        <DetailSheetBody>
+          <DetailHero
+            label="Amount paid"
+            value={money(campaign.amountDue)}
+            meta={<>{campaign.durationDays} days at {money(campaign.dailyRate)} per day{credit > 0 && <> · {money(campaign.creditApplied)} credit applied</>}</>}
+          />
+          {notice && <DetailCallout tone={noticeTone}>{notice}</DetailCallout>}
+          {queued(campaign) && (
+            <DetailCallout tone="info">This promotion was scheduled after another campaign for the same target.</DetailCallout>
+          )}
+          <DetailSection title="Schedule">
+            <DetailTimeline
+              format={(value) => date(value)}
+              events={[
+                { label: "Requested start", at: campaign.requestedStartAt },
+                { label: "Starts", at: campaign.startAt },
+                { label: "Ends", at: campaign.endAt },
+              ]}
+            />
+          </DetailSection>
+          <DetailSection title="Delivery">
+            <DetailList>
+              <DetailItem label="Target">{campaign.targetName}</DetailItem>
+              <DetailItem label="Campaign status"><StatusBadge status={campaign.status} /></DetailItem>
+              <DetailItem label="Delivery status">{label(campaign.fulfillmentStatus)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+          <DetailSection title="Pricing">
+            <DetailList>
+              <DetailItem label="Daily rate">{money(campaign.dailyRate)}</DetailItem>
+              <DetailItem label="Duration">{`${campaign.durationDays} days`}</DetailItem>
+              <DetailItem label="Service value">{money(campaign.subtotal)}</DetailItem>
+              <DetailItem label="Promotional credit applied">{credit > 0 ? `− ${money(campaign.creditApplied)}` : money(0)}</DetailItem>
+              <DetailItem label={<span className="font-medium text-foreground">Cash amount</span>}>{money(campaign.amountDue)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+          <DetailSection title="Payment">
+            <DetailList>
+              <DetailItem label="Provider">{campaign.payment ? label(campaign.payment.provider) : null}</DetailItem>
+              <DetailItem label="Status">{paymentLabel(campaign)}</DetailItem>
+              <DetailItem label="Masked provider reference" mono>{campaign.payment?.reference}</DetailItem>
+              <DetailItem label="Last checked">{date(campaign.payment?.lastChecked ?? null, true)}</DetailItem>
+            </DetailList>
+          </DetailSection>
+        </DetailSheetBody>
+      )}
+      <DetailSheetFooter>
+        <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+        {campaign && (
+          <Button asChild>
+            <Link href={campaign.viewPath}>View placement</Link>
+          </Button>
+        )}
+      </DetailSheetFooter>
+    </DetailSheet>
   );
 }

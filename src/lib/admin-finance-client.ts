@@ -37,13 +37,13 @@ export type PaymentRecheckResult = { outcome?: string };
 export const adminFinanceClient = {
   listPaymentAttempts: (signal?: AbortSignal) =>
     apiRequest<AdminPaymentAttempt[]>("/api/admin/finance/payments", { signal, fallbackError: "Unable to load payment attempts." }),
-  getPaymentAttempt: (attemptId: string) =>
-    apiRequest<AdminPaymentAttemptDetail>(`/api/admin/finance/payments/${id(attemptId)}`, { fallbackError: "Unable to load payment details." }),
+  getPaymentAttempt: (attemptId: string, signal?: AbortSignal) =>
+    apiRequest<AdminPaymentAttemptDetail>(`/api/admin/finance/payments/${id(attemptId)}`, { signal, fallbackError: "Unable to load payment details." }),
 
   listWithdrawals: (signal?: AbortSignal) =>
     apiRequest<AdminWithdrawal[]>("/api/admin/finance/withdrawals", { signal, fallbackError: "Unable to load withdrawal requests." }),
-  getWithdrawal: (withdrawalId: string) =>
-    apiRequest<AdminWithdrawalDetail>(`/api/admin/finance/withdrawals/${id(withdrawalId)}`, { fallbackError: "Unable to load withdrawal details." }),
+  getWithdrawal: (withdrawalId: string, signal?: AbortSignal) =>
+    apiRequest<AdminWithdrawalDetail>(`/api/admin/finance/withdrawals/${id(withdrawalId)}`, { signal, fallbackError: "Unable to load withdrawal details." }),
   decideWithdrawal: (withdrawalId: string, action: WithdrawalDecision) =>
     apiRequest(`/api/admin/finance/withdrawals/${id(withdrawalId)}`, { method: "PATCH", json: { action }, fallbackError: "Withdrawal could not be updated." }),
 

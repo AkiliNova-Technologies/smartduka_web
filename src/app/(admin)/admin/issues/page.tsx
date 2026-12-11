@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
+import { DetailFootnote, DetailHero, DetailItem, DetailList, DetailSection, DetailSheet, DetailSheetBody, DetailSheetFooter, DetailSheetHeader } from "@/components/detail-sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { DeleteDialog } from "@/components/alert-dialog";
 import { shortReference } from "@/lib/admin-operations";
@@ -38,7 +39,31 @@ export default function AdminIssuesPage() {
   const list=records[tab];
   const action = selected && (tab === "returns" && selected.status === "REQUESTED" ? {label:"Approve return",value:"approve"} : tab === "refunds" && selected.status === "REQUESTED" ? {label:"Approve refund",value:"approve"} : tab === "disputes" && selected.status === "OPEN" ? {label:"Start review",value:"UNDER_REVIEW"} : tab === "disputes" && selected.status === "UNDER_REVIEW" ? {label:"Resolve for vendor",value:"RESOLVED_VENDOR"} : null);
   return <><div className="space-y-6 p-4 md:p-6"><div><h1 className="text-2xl font-semibold tracking-tight">Customer issues</h1><p className="mt-1 text-sm text-muted-foreground">Review real return, refund, and dispute records. Financial processing remains server-controlled.</p></div>{error?<div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700"><p>{error}</p><Button variant="outline" size="sm" className="mt-3" onClick={()=>void load()}>Try again</Button></div>:<DataTable columns={columns} data={list} getRowId={(r)=>r.id} isLoading={loading} renderTabs={<div className="flex flex-wrap gap-2" role="tablist" aria-label="Customer issue types">{(["returns","refunds","disputes"] as Tab[]).map(key=><Button key={key} variant={tab===key?"default":"outline"} size="sm" className="rounded-lg capitalize" role="tab" aria-selected={tab===key} onClick={()=>setTab(key)}>{key} <span className="ml-1 opacity-70">{records[key].length}</span></Button>)}</div>}/>}</div>
-  <Sheet open={!!selected} onOpenChange={(open)=>!open&&setSelected(null)}><SheetContent className="w-full overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle>{tab === "returns" ? "Return request" : tab === "refunds" ? "Refund request" : "Dispute"}</SheetTitle><SheetDescription>Reference <span className="font-mono">{selected?.id}</span></SheetDescription></SheetHeader>{selected&&<div className="mt-6 space-y-5 text-sm"><div className="grid grid-cols-2 gap-3"><div><p className="text-muted-foreground">Status</p><Badge value={selected.status}/></div><div><p className="text-muted-foreground">Sub-order</p><p className="font-mono text-xs" title={selected.subOrderId}>{shortReference(selected.subOrderId)}</p></div>{tab==="refunds"&&<div><p className="text-muted-foreground">Authoritative amount</p><p className="font-medium">{money(selected.amount,selected.currency)}</p></div>}</div><div><p className="text-muted-foreground">Reason</p><p className="mt-1 whitespace-pre-wrap break-words">{selected.reason || "—"}</p></div>{tab==="refunds"&&selected.status==="REQUESTED"&&<><Textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Rejection reason (required only when rejecting)"/><Button variant="outline" className="w-full" onClick={()=>setConfirm({item:selected,action:"reject"})}>Reject refund</Button></>}{action&&<Button className="w-full" onClick={()=>setConfirm({item:selected,action:action.value})}>{action.label}</Button>}<p className="text-xs text-muted-foreground">Only state transitions currently supported by the authorized service are available here.</p></div>}</SheetContent></Sheet>
+  <DetailSheet open={!!selected} onOpenChange={(open)=>!open&&setSelected(null)}>
+    <DetailSheetHeader eyebrow={tab === "returns" ? "Return request" : tab === "refunds" ? "Refund request" : "Dispute"} title={selected?.reason || "No reason supplied"} description={selected ? <span className="font-mono text-xs">{selected.id}</span> : undefined} badges={selected && <Badge value={selected.status}/>}/>
+    {selected && <DetailSheetBody>
+      {tab==="refunds" && <DetailHero label="Authoritative amount" value={money(selected.amount,selected.currency)} meta="Provider settlement is not triggered from this screen."/>}
+      <DetailSection title="Details">
+        <DetailList>
+          <DetailItem label="Sub-order" mono copyValue={selected.subOrderId}>{shortReference(selected.subOrderId)}</DetailItem>
+          {selected.orderId && <DetailItem label="Order" mono copyValue={selected.orderId}>{shortReference(selected.orderId)}</DetailItem>}
+          <DetailItem label="Opened">{date(selected.createdAt || selected.openedAt)}</DetailItem>
+          {tab==="returns" && <DetailItem label="Items">{String(selected.items?.reduce((n,x)=>n+x.quantity,0) ?? "—")}</DetailItem>}
+          <DetailItem label="Customer's reason" stacked>{selected.reason}</DetailItem>
+        </DetailList>
+      </DetailSection>
+      {tab==="refunds"&&selected.status==="REQUESTED"&&<DetailSection title="Rejection reason" description="Required only if you reject this refund. The customer can see it.">
+        <Label htmlFor="refund-rejection-reason" className="sr-only">Rejection reason</Label>
+        <Textarea id="refund-rejection-reason" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why the refund is rejected"/>
+      </DetailSection>}
+      <DetailFootnote>Only state transitions currently supported by the authorized service are available here.</DetailFootnote>
+    </DetailSheetBody>}
+    {selected && <DetailSheetFooter>
+      {!action && !(tab==="refunds"&&selected.status==="REQUESTED") && <Button variant="outline" onClick={()=>setSelected(null)}>Close</Button>}
+      {tab==="refunds"&&selected.status==="REQUESTED"&&<Button variant="outline" onClick={()=>setConfirm({item:selected,action:"reject"})}>Reject refund</Button>}
+      {action&&<Button onClick={()=>setConfirm({item:selected,action:action.value})}>{action.label}</Button>}
+    </DetailSheetFooter>}
+  </DetailSheet>
   <DeleteDialog open={!!confirm} onOpenChange={(open)=>!open&&setConfirm(null)} title="Confirm operational action" description={confirm?.action==="approve"?"Approve this refund? Provider settlement is not triggered from this screen.":"Apply this authorized issue transition?"} itemType="action" variant="warning" isDeleting={saving} onConfirm={async()=>{if(confirm){if(confirm.action==="reject"&&!reason.trim()){toast.error("A rejection reason is required.");return;} await mutate(confirm.item,confirm.action);}}}/>
   </>;
 }
