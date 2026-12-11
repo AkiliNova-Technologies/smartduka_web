@@ -142,7 +142,7 @@ Inconsistencies noted but not changed: 22 places use bespoke `rounded-[24px]` or
 | Web and native push | Blocked | VAPID and FCM configuration, real-device evidence. |
 | PWA / offline | Mostly Complete | No install acceptance on devices. |
 | Mobile API V1 | Mostly Complete | The Flutter client is outside this repository. |
-| Scheduled workers | Partially Complete | Code is fixed. Only push delivery and payment reconciliation are scheduled. **Platform-revenue and storage cleanup have no scheduler.** |
+| Scheduled workers | Partially Complete | Push delivery, payment reconciliation and platform-revenue run daily on Vercel Cron. **Storage cleanup has no scheduler.** |
 | Error boundaries / 404 | Complete (code) | Browser check pending. |
 | Rate limiting, CSP, upload content validation | Not Started | Per-process limiter only. |
 | Observability, health checks, backups | Not Started | — |
@@ -155,7 +155,7 @@ Within each effort band, items that unblock other work or fix critical issues co
 | # | Item | Status | Remaining work | Effort | Depends on | Files | Acceptance criteria |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Browser-check the new error boundaries, 404 and loading states | Complete (code) | Force an error in each group, check light and dark themes, mobile, and the retry path | Very Small | Dev server | `src/app/**/error.tsx`, `not-found.tsx` | Each group keeps its chrome. Retry re-renders. No message leaks in a production build. |
-| 2 | Schedule `POST /api/cron/platform-revenue` | Partially Complete | Pick a scheduler. Vercel Cron sends GET, so either add a GET export or use an external POST scheduler (GitHub Actions, or Pro). | Very Small | Plan decision | `cron/platform-revenue/route.ts`, `vercel.json`, `proxy.ts` | Daily run observed in logs. Subscriptions and campaigns expire on time. |
+| 2 | Schedule `POST /api/cron/platform-revenue` | Complete (see section 7) | Pick a scheduler. Vercel Cron sends GET, so either add a GET export or use an external POST scheduler (GitHub Actions, or Pro). | Very Small | Plan decision | `cron/platform-revenue/route.ts`, `vercel.json`, `proxy.ts` | Daily run observed in logs. Subscriptions and campaigns expire on time. |
 | 3 | Remove dead `PromoGrid` and `mockDatabase` | **Done** | Delete both after confirming no imports | Very Small | — | `components/home/PromoGrid.tsx`, `data/mockDatabase.ts` | Build and tests pass. `grep mockDatabase` returns nothing. |
 | 4 | Fix the stale proxy comment and narrow the "contains a dot" bypass to known static extensions | **Done** | Small regex change plus tests | Very Small | — | `src/proxy.ts` | `/admin/x.y` without a session redirects to login. Assets still load. |
 | 5 | Health and readiness endpoint | Not Started | `/api/health` with a liveness check and a DB `SELECT 1`, `no-store`, no secrets | Small | — | new route, `proxy.ts` | Returns 200 when the DB is up and 503 when it is down. Added to the deploy smoke check. |
@@ -188,7 +188,7 @@ Within each effort band, items that unblock other work or fix critical issues co
   - MTN Uganda (marketplace direct settlement, and platform collections), Airtel Uganda, Firebase Auth, Supabase Storage (bucket policies not verified), PostgreSQL host (pooling and PITR unknown), VAPID/FCM, Resend (not qualified).
 - **Scheduling (decision needed):**
   - On Hobby, crons are daily only. Payment reconciliation now runs daily, which is a safety net rather than a 5-minute recovery loop.
-  - Platform-revenue and storage cleanup need either a GET-capable route plus a Vercel cron, or an external POST scheduler.
+  - Platform-revenue now runs daily at 04:00 UTC through a GET export. Storage cleanup still needs a GET-capable route plus a Vercel cron, or an external POST scheduler.
   - Upgrading to Pro restores sub-daily schedules.
 - **Migrations:** items 18, 21, 22, 23 and 24 need schema changes. Everything in this pass is schema-free.
 - **Architectural:**
@@ -206,3 +206,33 @@ Within each effort band, items that unblock other work or fix critical issues co
 4. **Workflow completion:** items 17–20, then 21.
 5. **Policy-dependent commerce:** items 22–24, once rules are decided.
 6. **Provider qualification:** items 25–27 run in parallel as external timelines allow. Keep paid methods visibly unavailable until each has certified settlement and reconciliation evidence.
+
+## 7. Review follow-up
+
+A code review of this branch found 10 issues. All are fixed:
+
+| Area | Fix |
+|---|---|
+| Platform-revenue worker | Exports GET (Vercel Cron's method) beside POST, both behind the worker secret. Scheduled daily in `vercel.json` and allowed through the proxy. Storefront caches are now refreshed in `finally`, so a failing later job no longer leaves campaigns stale. |
+| Proxy | Paths under `/api`, `/admin`, `/vendor` and `/checkout` never count as static files, whatever their extension. |
+| Detail sheets | New `useDetailLoader` hook aborts the previous request and only applies the latest one. Admin withdrawals, admin payment attempts and vendor transactions load details through it. Clicking a second row can no longer show, or act on, the first one. |
+| Review eligibility | `reviewsClient.eligibility(…, { fresh: true })` skips a shared in-flight request after a save; the hook sequences reloads. |
+| Checkout | Delivery-options status is keyed to the basket and attempt, so a changed basket never shows the previous basket's error. |
+| `useAsyncResource` | Rows from a previous query are cleared if a new query fails; a failed retry of the same query keeps its rows. |
+| Vendor orders | Only 400/422 read as "can no longer be moved"; 409 asks for a refresh; auth and server errors keep their own message; network failures say so. |
+| Global error page | Applies the OS colour scheme itself, since the root layout's `dark` class is gone when this page renders. |
+| `apiRequest` | Headers are normalized through `Headers`, so `Headers` instances and tuple arrays are no longer dropped. |
+
+### Sheet primitive and dashboard sheets
+
+- **Primitive bug:** `SheetContent` set its width and inset with `data-[side=…]:` classes. Those outrank a caller's `sm:max-w-*`, so every dashboard sheet was capped at `max-w-sm` (384px) whatever it asked for. Side styles are now plain classes that merge with caller overrides. The `min-w-lg` workarounds this bug prompted are removed.
+- **Shared layout:** `src/components/detail-sheet.tsx` provides:
+  - a pinned header (eyebrow, title, reference, status badges);
+  - a body that scrolls on its own;
+  - a pinned footer with the primary action last;
+  - a hero figure, titled sections, labelled rows (with copy buttons for references), callouts, a lifecycle timeline, a receipt-style line-item list, and loading and error states with retry.
+- **Pages moved onto it:**
+  - Admin: withdrawals, payment attempts, payments, customer issues, financial exceptions, revenue, orders, users, vendors and products.
+  - Vendor: transactions, orders, reviews, marketing campaign details, the withdrawal request, and subscription checkout.
+  - Categories uses the same header, body and footer structure through its `SheetTrigger`.
+
