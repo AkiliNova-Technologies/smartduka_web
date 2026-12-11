@@ -91,7 +91,9 @@ let appProcess;
 try {
   console.log(`Customer-order acceptance target: host=${resolved.hostname} port=${port} database=${database} environment=isolated-local`);
   run(`${postgresBin}/initdb`, ["-D", cluster, "--username=postgres", "--auth=trust", "--no-locale", "--encoding=UTF8"]);
-  run(`${postgresBin}/pg_ctl`, ["-D", cluster, "-o", `-h 127.0.0.1 -k ${cluster} -p ${port}`, "-w", "start"]);
+  // Prisma reads TIMESTAMP columns as UTC; a local-time server would make
+  // CURRENT_TIMESTAMP rows written by migrations look hours in the future.
+  run(`${postgresBin}/pg_ctl`, ["-D", cluster, "-o", `-h 127.0.0.1 -k ${cluster} -p ${port} -c timezone=UTC -c log_timezone=UTC`, "-w", "start"]);
   started = true;
   run(`${postgresBin}/createdb`, ["-h", "127.0.0.1", "-p", String(port), "-U", "postgres", database]);
   run(`${postgresBin}/psql`, ["-h", "127.0.0.1", "-p", String(port), "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-c", "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE SCHEMA storage; CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false, file_size_limit bigint, allowed_mime_types text[]);"]);

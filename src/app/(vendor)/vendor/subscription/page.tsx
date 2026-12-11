@@ -138,10 +138,19 @@ export default function SubscriptionPage() {
     [data?.plans],
   );
   const active = data?.entitlement.activeSubscription;
-  const activeInterval = data?.history.find((item) => item.status === "ACTIVE" || item.status === "CANCELLED")?.billingInterval ?? "MONTHLY";
+  const activeRecord = data?.history.find((item) => item.status === "ACTIVE" || item.status === "CANCELLED");
+  const activeInterval = activeRecord?.billingInterval ?? "MONTHLY";
   const snapshot = authoritative.entitlement;
   const stateLabel = snapshot ? ({ TRIAL_ACTIVE: "Trial active", TRIAL_EXPIRED: "Trial expired", SUBSCRIPTION_ACTIVE: "Active", SUBSCRIPTION_GRACE: "Grace period", SUBSCRIPTION_EXPIRED: "Expired", CANCELLED_BUT_ACTIVE: "Cancelled · active until period end", LEGACY_TRANSITION: "Legacy transition", NO_ENTITLEMENT: "Subscription required" } as const)[snapshot.state] : "Loading access";
   const currentPlan = snapshot?.plan?.code ? data?.plans.find(plan => plan.code === snapshot.plan?.code) : null;
+  // The shop's plan may not be on sale any more (retired or superseded), so
+  // the card falls back to the shop's own subscription record for its name
+  // and the amount it pays, instead of showing the raw plan code with no price.
+  const ownRecord = activeRecord && activeRecord.plan.code === snapshot?.plan?.code ? activeRecord : null;
+  const currentPlanName = currentPlan?.name ?? ownRecord?.plan.name ?? null;
+  const currentPrice = currentPlan
+    ? (activeInterval === "YEARLY" ? currentPlan.yearlyPrice : currentPlan.monthlyPrice)
+    : ownRecord ? Number(ownRecord.amount) : null;
   return (
     <div className="min-w-0 space-y-8">
       <header>
@@ -181,9 +190,9 @@ export default function SubscriptionPage() {
                     Your shop access
                   </p>
                   <h2 className="text-lg font-semibold">
-                    {currentPlan?.name ?? snapshot?.plan?.code ?? (snapshot?.state === "TRIAL_ACTIVE" ? "Free trial · 30-day introductory trial" : "Subscription required")}
+                    {currentPlanName ?? snapshot?.plan?.code ?? (snapshot?.state === "TRIAL_ACTIVE" ? "Free trial · 30-day introductory trial" : "Subscription required")}
                   </h2>
-                  {currentPlan && <p className="text-sm text-muted-foreground">{money(String(activeInterval === "YEARLY" ? currentPlan.yearlyPrice : currentPlan.monthlyPrice))} / {activeInterval === "YEARLY" ? "year" : "month"}</p>}
+                  {currentPrice != null && Number.isFinite(currentPrice) && <p className="text-sm text-muted-foreground">{money(String(currentPrice))} / {activeInterval === "YEARLY" ? "year" : "month"}</p>}
                 </div>
               </div>
               <Badge variant={snapshot?.state === "SUBSCRIPTION_ACTIVE" || snapshot?.state === "TRIAL_ACTIVE" ? "default" : "secondary"}>{stateLabel}</Badge>
