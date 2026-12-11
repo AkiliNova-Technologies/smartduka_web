@@ -284,6 +284,9 @@ export function DetailLineItems({
   return (
     <div className="rounded-xl border">
       <ul className="divide-y">
+        {items.length === 0 && (
+          <li className="px-4 py-3 text-muted-foreground">No line items recorded.</li>
+        )}
         {items.map((item) => (
           <li key={item.key} className="flex items-start justify-between gap-4 px-4 py-3">
             <div className="min-w-0">

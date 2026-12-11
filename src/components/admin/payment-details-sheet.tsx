@@ -15,6 +15,7 @@ import {
   DetailSheetFooter,
   DetailSheetHeader,
 } from "@/components/detail-sheet";
+import { paymentProviderLabel } from "@/lib/payment-provider-label";
 const label = (value: string) =>
   value
     .replaceAll("_", " ")
@@ -82,7 +83,7 @@ export function PaymentDetailsSheet({
         <DetailHero
           label="Amount"
           value={`${payment.currency} ${Number(payment.amount).toLocaleString("en-UG")}`}
-          meta={<>Via {label(payment.provider)} · {payment.vendor.storeName}</>}
+          meta={<>Via {paymentProviderLabel(payment.provider)} · {payment.vendor.storeName}</>}
         />
         {operationalWarning && <DetailCallout tone={payment.status === "REVERSED" || payment.paymentHealth === "STUCK" ? "danger" : "warning"}>{operationalWarning}</DetailCallout>}
         <DetailSection title="Order">
@@ -95,7 +96,7 @@ export function PaymentDetailsSheet({
         </DetailSection>
         <DetailSection title="Provider">
           <DetailList>
-            <DetailItem label="Provider">{label(payment.provider)}</DetailItem>
+            <DetailItem label="Provider">{paymentProviderLabel(payment.provider)}</DetailItem>
             <DetailItem label="Masked reference" mono copyValue={payment.providerReference}>{payment.providerReference}</DetailItem>
             <DetailItem label="Created">{date(payment.createdAt)}</DetailItem>
             <DetailItem label="Updated">{date(payment.updatedAt)}</DetailItem>

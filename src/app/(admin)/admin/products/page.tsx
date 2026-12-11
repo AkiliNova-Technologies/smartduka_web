@@ -111,7 +111,7 @@ export default function AdminProductsPage() {
         header: "Price",
         cell: ({ row }) => (
           <span className="text-xs font-medium text-foreground">
-            UGX {row.original.basePrice.toLocaleString()}
+            UGX {Number(row.original.basePrice).toLocaleString("en-UG")}
           </span>
         ),
       },
@@ -200,7 +200,7 @@ export default function AdminProductsPage() {
               </div>
               <DetailHero
                 label="Base price"
-                value={`UGX ${selectedProduct.basePrice.toLocaleString("en-UG")}`}
+                value={`UGX ${Number(selectedProduct.basePrice).toLocaleString("en-UG")}`}
                 meta={`${selectedProduct.inventoryCount ?? 0} units in stock`}
               />
               <DetailSection title="Catalog">

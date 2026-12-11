@@ -37,6 +37,7 @@ import type {
   VendorTransactionFilter,
   VendorTransactionRow,
 } from "@/services/vendor-transactions";
+import { paymentProviderLabel } from "@/lib/payment-provider-label";
 
 const filters: VendorTransactionFilter[] = [
   "ALL",
@@ -314,7 +315,7 @@ function VendorTransactionDetailsSheet({
             <DetailHero
               label="Amount"
               value={money(transaction.amount, transaction.currency)}
-              meta={<>Via {label(transaction.provider)} · Seller order {transaction.subOrderNumber}</>}
+              meta={<>Via {paymentProviderLabel(transaction.provider)} · Seller order {transaction.subOrderNumber}</>}
             />
             {transaction.status === "REVERSED" && (
               <DetailCallout tone="danger" title="Payment reversed — review required">
@@ -332,7 +333,7 @@ function VendorTransactionDetailsSheet({
               <DetailList>
                 <DetailItem label="Order">{transaction.orderNumber}</DetailItem>
                 <DetailItem label="Seller order">{transaction.subOrderNumber}</DetailItem>
-                <DetailItem label="Provider">{label(transaction.provider)}</DetailItem>
+                <DetailItem label="Provider">{paymentProviderLabel(transaction.provider)}</DetailItem>
                 <DetailItem label="Provider reference" mono>{transaction.maskedProviderReference}</DetailItem>
                 <DetailItem label="Fulfillment"><StatusBadge status={transaction.fulfillmentStatus} /></DetailItem>
               </DetailList>

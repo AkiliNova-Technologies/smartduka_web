@@ -33,6 +33,7 @@ import {
   DetailSheetHeader,
   DetailTimeline,
 } from "@/components/detail-sheet";
+import { paymentProviderLabel } from "@/lib/payment-provider-label";
 
 type Payment = {
   status: string;
@@ -607,7 +608,7 @@ function Details({
           </DetailSection>
           <DetailSection title="Payment">
             <DetailList>
-              <DetailItem label="Provider">{campaign.payment ? label(campaign.payment.provider) : null}</DetailItem>
+              <DetailItem label="Provider">{campaign.payment ? paymentProviderLabel(campaign.payment.provider) : null}</DetailItem>
               <DetailItem label="Status">{paymentLabel(campaign)}</DetailItem>
               <DetailItem label="Masked provider reference" mono>{campaign.payment?.reference}</DetailItem>
               <DetailItem label="Last checked">{date(campaign.payment?.lastChecked ?? null, true)}</DetailItem>

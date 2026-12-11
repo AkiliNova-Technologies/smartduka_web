@@ -23,6 +23,7 @@ import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 import { useAdmin } from "@/hooks/use-admin";
 import { OrderRow } from "@/types/marketplace";
+import { paymentProviderLabel } from "@/lib/payment-provider-label";
 
 const statuses = [
   "ALL",
@@ -203,7 +204,7 @@ export default function AdminOrdersPage() {
               <DetailHero
                 label="Order total"
                 value={money(selected.totalAmount)}
-                meta={<>{selected.items.length} {selected.items.length === 1 ? "item" : "items"} · Shipping {money(selected.totalShipping)}</>}
+                meta={<>{selected.items.length ? `${selected.items.length} ${selected.items.length === 1 ? "item" : "items"}` : "No line items recorded"} · Shipping {money(selected.totalShipping)}</>}
               />
               {Object.values(selected.issues).some((items) => items.length) && (
                 <DetailCallout tone="warning" title="This order has related issues">
@@ -249,7 +250,7 @@ export default function AdminOrdersPage() {
                   title="Payment"
                   action={<Link href="/admin/finance/payments" className="font-medium text-primary hover:underline">Investigate</Link>}>
                   <DetailList>
-                    <DetailItem label="Gateway">{label(selected.paymentGateway.toLowerCase())}</DetailItem>
+                    <DetailItem label="Gateway">{paymentProviderLabel(selected.paymentGateway)}</DetailItem>
                     <DetailItem label="Attempt"><StatusBadge status={selected.paymentAttempt.status} /></DetailItem>
                     <DetailItem label="Provider status">
                       {selected.paymentAttempt.providerStatus ? label(selected.paymentAttempt.providerStatus.toLowerCase()) : "Not reported"}

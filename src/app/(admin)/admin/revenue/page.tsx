@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { useAdminPlatformRevenue } from "@/hooks/use-admin-finance";
 import type { PlatformRevenueRow as Row } from "@/lib/admin-finance-client";
+import { paymentProviderLabel } from "@/lib/payment-provider-label";
 
 const statuses = [
   ["ALL", "All"],
@@ -345,7 +346,7 @@ function RevenueDetailsSheet({
           </DetailSection>
           <DetailSection title="Payment">
             <DetailList>
-              <DetailItem label="Provider">{row.payment ? label(row.payment.provider) : null}</DetailItem>
+              <DetailItem label="Provider">{row.payment ? paymentProviderLabel(row.payment.provider) : null}</DetailItem>
               <DetailItem label="Status">{paymentLabel(row)}</DetailItem>
               <DetailItem label="Masked provider reference" mono copyValue={row.payment?.reference}>{row.payment?.reference}</DetailItem>
               <DetailItem label="Last checked">{date(row.payment?.lastChecked)}</DetailItem>
