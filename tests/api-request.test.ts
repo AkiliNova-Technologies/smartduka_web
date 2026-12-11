@@ -43,7 +43,18 @@ describe("apiRequest transport", () => {
       cache: "no-store",
       body: JSON.stringify({ a: 1 }),
       signal,
-      headers: expect.objectContaining({ "Content-Type": "application/json" }),
     }));
+    const headers = fetch.mock.calls[0][1].headers as Headers;
+    expect(headers.get("Content-Type")).toBe("application/json");
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  it("keeps caller headers whatever form they take", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: null })));
+    vi.stubGlobal("fetch", fetch);
+    await apiRequest("/api/x", { headers: new Headers({ "Idempotency-Key": "k1" }) });
+    await apiRequest("/api/x", { headers: [["Idempotency-Key", "k2"]] });
+    expect((fetch.mock.calls[0][1].headers as Headers).get("Idempotency-Key")).toBe("k1");
+    expect((fetch.mock.calls[1][1].headers as Headers).get("Idempotency-Key")).toBe("k2");
   });
 });

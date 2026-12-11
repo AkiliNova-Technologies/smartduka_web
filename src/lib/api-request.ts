@@ -32,14 +32,16 @@ export type ApiRequestInit = Omit<RequestInit, "body"> & {
 
 export async function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   const { json, fallbackError = "The request could not be completed.", headers, ...rest } = init;
+  // `Headers`, tuple arrays and plain objects all normalize here; the caller's
+  // values win over the defaults.
+  const requestHeaders = new Headers(headers);
+  if (!requestHeaders.has("Accept")) requestHeaders.set("Accept", "application/json");
+  if (json !== undefined && !requestHeaders.has("Content-Type"))
+    requestHeaders.set("Content-Type", "application/json");
   const response = await fetch(path, {
     cache: "no-store",
     ...rest,
-    headers: {
-      Accept: "application/json",
-      ...(json === undefined ? {} : { "Content-Type": "application/json" }),
-      ...headers,
-    },
+    headers: requestHeaders,
     ...(json === undefined ? {} : { body: JSON.stringify(json) }),
   });
   const body = (await response.json().catch(() => null)) as Envelope | null;

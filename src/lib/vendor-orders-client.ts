@@ -5,17 +5,25 @@ export const vendorOrdersClient = {
   list: async () => (await apiRequest<{ orders?: VendorSubOrder[] }>("/api/vendors/orders", { fallbackError: "Unable to load orders." })).orders ?? [],
   /** Resolves to the status the server recorded; conflicts get a refresh hint. */
   async updateStatus(subOrderId: string, status: string) {
+    let body: { status?: string } | null;
     try {
-      const body = await apiRequest<{ status?: string }>(`/api/vendors/orders/${encodeURIComponent(subOrderId)}`, { method: "PATCH", json: { status } });
-      if (!body?.status) throw new Error("This order can no longer be moved to that status.");
-      return body.status;
+      body = await apiRequest<{ status?: string }>(`/api/vendors/orders/${encodeURIComponent(subOrderId)}`, {
+        method: "PATCH",
+        json: { status },
+        fallbackError: "Unable to update this order. Please try again.",
+      });
     } catch (error) {
-      throw new Error(
-        isApiRequestError(error) && error.status === 409
-          ? "The order changed. Refresh and try again."
-          : "This order can no longer be moved to that status.",
-      );
+      // Only the server's own rejection of the move means the order can't take
+      // that status; network, auth and server errors keep their own message.
+      if (isApiRequestError(error) && error.status === 409)
+        throw new Error("The order changed. Refresh and try again.");
+      if (isApiRequestError(error) && (error.status === 400 || error.status === 422))
+        throw new Error("This order can no longer be moved to that status.");
+      if (isApiRequestError(error)) throw error;
+      throw new Error("You appear to be offline. Check your connection and try again.");
     }
+    if (!body?.status) throw new Error("Unable to confirm the order's new status. Refresh to check it.");
+    return body.status;
   },
 };
 

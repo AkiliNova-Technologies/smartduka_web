@@ -27,12 +27,18 @@ const id = (value: string) => encodeURIComponent(value);
 const eligibilityRequests = new Map<string, Promise<ReviewEligibility>>();
 
 export const reviewsClient = {
-  eligibility(kind: ReviewKind, resourceId: string) {
+  /**
+   * `fresh` skips any shared in-flight request, which may predate a review the
+   * customer just saved, and makes this the request later callers share.
+   */
+  eligibility(kind: ReviewKind, resourceId: string, options: { fresh?: boolean } = {}) {
     const url = `/api/reviews/eligible?kind=${kind}&id=${id(resourceId)}`;
     const existing = eligibilityRequests.get(url);
-    if (existing) return existing;
-    const request = apiRequest<ReviewEligibility>(url, { fallbackError: "Unable to check review eligibility." })
-      .finally(() => eligibilityRequests.delete(url));
+    if (existing && !options.fresh) return existing;
+    const request: Promise<ReviewEligibility> = apiRequest<ReviewEligibility>(url, { fallbackError: "Unable to check review eligibility." })
+      .finally(() => {
+        if (eligibilityRequests.get(url) === request) eligibilityRequests.delete(url);
+      });
     eligibilityRequests.set(url, request);
     return request;
   },

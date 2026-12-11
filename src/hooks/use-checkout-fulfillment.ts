@@ -19,7 +19,10 @@ export function useCheckoutFulfillmentOptions(
   onLoaded: (shops: CheckoutShopFulfillment[]) => void,
 ) {
   const [shops, setShops] = useState<CheckoutShopFulfillment[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  // The settled status records which basket and attempt it belongs to; until
+  // the current one settles, the options are loading. A changed basket never
+  // shows the previous basket's error.
+  const [settled, setSettled] = useState<{ key: string; attempt: number; status: "ready" | "error" } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const handleLoaded = useEffectEvent(onLoaded);
 
@@ -30,20 +33,19 @@ export function useCheckoutFulfillmentOptions(
       .then((next) => {
         setShops(next);
         handleLoaded(next);
-        setStatus("ready");
+        setSettled({ key: vendorIdKey, attempt, status: "ready" });
       })
       .catch((error) => {
         if (isAbortError(error) || controller.signal.aborted) return;
         setShops([]);
-        setStatus("error");
+        setSettled({ key: vendorIdKey, attempt, status: "error" });
       });
     return () => controller.abort();
   }, [vendorIdKey, attempt]);
 
-  const retry = useCallback(() => {
-    setStatus("loading");
-    setAttempt((current) => current + 1);
-  }, []);
+  const status: "loading" | "ready" | "error" =
+    settled && settled.key === vendorIdKey && settled.attempt === attempt ? settled.status : "loading";
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   return { shops, status, retry };
 }
