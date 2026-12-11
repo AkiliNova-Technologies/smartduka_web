@@ -114,7 +114,7 @@ export function PromotionSheet({
   };
   return (
     <Sheet open={open} onOpenChange={handleOpen}>
-      <SheetContent className="flex h-dvh min-w-lg w-full flex-col p-0 sm:h-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl lg:max-w-2xl">
         <SheetHeader className="border-b px-5 py-5 sm:px-6">
           <SheetTitle>
             {targetType === "PRODUCT" ? "Promote a product" : "Promote my shop"}
