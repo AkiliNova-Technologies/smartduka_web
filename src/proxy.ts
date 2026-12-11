@@ -8,8 +8,20 @@ const ADMIN_PREFIX = "/admin";
 const VENDOR_PREFIX = "/vendor";
 const CHECKOUT_PREFIX = "/checkout";
 
-// API routes that authenticate via userId in request body
+// Routes under this prefix authenticate the session themselves (applicant and
+// vendor context guards), so the proxy lets them through to their own checks.
 const BODY_AUTH_API_PREFIXES = ["/api/vendors"];
+
+const STATIC_FILE_PATTERN = /\.(?:js|mjs|css|map|json|txt|xml|html|md|webmanifest|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf)$/i;
+
+/**
+ * Public files and metadata routes skip session handling. A dot elsewhere in a
+ * path (for example an id or slug segment) is not a reason to skip it, and an
+ * API path never is.
+ */
+export function isStaticAssetPath(pathname: string): boolean {
+  return !pathname.startsWith("/api/") && STATIC_FILE_PATTERN.test(pathname);
+}
 
 // Legacy API routes that are fully public — no auth required.
 // Keep these routes while their clients are still supported.
@@ -179,7 +191,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/auth") ||
-    pathname.includes(".")
+    isStaticAssetPath(pathname)
   ) {
     return NextResponse.next({ request: { headers: getSanitizedRequestHeaders(request) } });
   }
