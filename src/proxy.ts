@@ -22,6 +22,8 @@ const PUBLIC_WEBHOOK_PATH = "/api/webhooks/pesapal";
 const SECRET_AUTHENTICATED_CRON_ROUTES = new Set([
   "GET /api/cron/push-delivery",
   "GET /api/cron/payment-reconciliation",
+  "POST /api/cron/platform-revenue",
+  "POST /api/cron/test-data-storage-cleanup",
 ]);
 const NATIVE_BEARER_ROUTES = new Set([
   "GET /api/v1/me",

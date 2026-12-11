@@ -1,4 +1,4 @@
-import { resolveAuthenticatedUser } from "@/lib/auth/session";
+import { isCronSecretAuthorized } from "@/lib/auth/cron-secret";
 import { PlatformPaymentReconciliationService } from "@/services/platform-payment-reconciliation";
 import { PromotionCampaignScheduler } from "@/services/promotion-campaign-scheduler";
 import { revalidateTag } from "next/cache";
@@ -8,4 +8,40 @@ import { StorePublicationService } from "@/services/store-publications";
 import { AnnouncementService } from "@/services/announcements";
 import { MarketingNotificationService } from "@/services/marketing-notifications";
 import { PushDeliveryOutboxService } from "@/services/push-delivery-outbox";
-export async function POST(request: Request) { const actor = await resolveAuthenticatedUser(request); if (actor?.email !== "cron@platform.infrastructure") return Response.json({ error: "Unauthorized" }, { status: 401 }); const data={payments:await PlatformPaymentReconciliationService.scheduleDue(),campaigns:await PromotionCampaignScheduler.run(),subscriptions:await SubscriptionScheduler.run(),announcements:await AnnouncementService.advanceLifecycle(),storePublications:await StorePublicationService.advanceLifecycle(),marketingNotifications:await MarketingNotificationService.advanceLifecycle(),push:await PushDeliveryOutboxService.run()};revalidateTag(cacheTags.marketplace.promotions,"max");revalidateTag(cacheTags.marketplace.discovery,"max");return Response.json({data}); }
+
+const noStore = { "Cache-Control": "no-store" };
+
+export async function POST(request: Request) {
+  // Authorize only the shared worker secret. Authorizing by session email let
+  // any self-registered account with the worker's address run these jobs, while
+  // the proxy rejected the real secret-only caller.
+  if (!isCronSecretAuthorized(request))
+    return Response.json(
+      { error: { code: "UNAUTHORIZED", message: "Unauthorized." } },
+      { status: 401, headers: noStore },
+    );
+  try {
+    // Order is significant: settle payments before activating campaigns and
+    // subscriptions, then publish before fanning out push delivery.
+    const data = {
+      payments: await PlatformPaymentReconciliationService.scheduleDue(),
+      campaigns: await PromotionCampaignScheduler.run(),
+      subscriptions: await SubscriptionScheduler.run(),
+      announcements: await AnnouncementService.advanceLifecycle(),
+      storePublications: await StorePublicationService.advanceLifecycle(),
+      marketingNotifications: await MarketingNotificationService.advanceLifecycle(),
+      push: await PushDeliveryOutboxService.run(),
+    };
+    revalidateTag(cacheTags.marketplace.promotions, "max");
+    revalidateTag(cacheTags.marketplace.discovery, "max");
+    return Response.json({ data }, { headers: noStore });
+  } catch (error) {
+    console.error("platform_revenue_worker_failed", {
+      errorType: error instanceof Error ? error.constructor.name : "UnknownError",
+    });
+    return Response.json(
+      { error: { code: "WORKER_FAILED", message: "Platform revenue worker failed." } },
+      { status: 500, headers: noStore },
+    );
+  }
+}
