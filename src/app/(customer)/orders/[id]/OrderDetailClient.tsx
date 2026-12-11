@@ -110,6 +110,9 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
       setBusy(null);
     }
   };
+  // Order-level status for the header; each shop's own status is shown below.
+  const orderPayment = paymentSummary(order.paymentStatus);
+  const orderFulfillment = fulfillmentSummary(order.subOrders);
   return (
     <PageContainer className="py-6 pb-24 sm:py-8">
       <DetailPageHeader
@@ -119,6 +122,8 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
         description={new Date(order.createdAt).toLocaleDateString("en-UG", {
           dateStyle: "long",
         })}>
+        <StatusBadge tone={orderPayment.tone}>{orderPayment.label}</StatusBadge>
+        <StatusBadge tone={orderFulfillment.tone}>{orderFulfillment.label}</StatusBadge>
       </DetailPageHeader>
       {paymentError && (
         <p
