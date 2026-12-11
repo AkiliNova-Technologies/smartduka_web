@@ -14,3 +14,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Client features consume hooks. Hooks own loading, error, cancellation, mutations, and cache invalidation; typed API clients in `src/lib/*-client.ts` own endpoint paths and transport details.
 - Server Components call server-only services/repositories directly. Route handlers stay thin: authentication, validation, and service invocation only.
 - Business rules and database access belong in services/repositories. Prefer existing clients, hooks, and cache conventions over new abstraction layers.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
