@@ -42,10 +42,14 @@ describe("notification worker scheduling", () => {
       path: "/api/cron/push-delivery",
       schedule: "0 6 * * *",
     });
+    // The Hobby plan accepts only daily schedules, so reconciliation runs as a
+    // daily safety net; a sub-daily cadence needs Pro or an external scheduler.
     expect(config.crons).toContainEqual({
       path: "/api/cron/payment-reconciliation",
-      schedule: "*/5 * * * *",
+      schedule: "0 5 * * *",
     });
+    for (const cron of config.crons)
+      expect(cron.schedule.split(" ").slice(0, 2).every((field) => /^\d+$/.test(field))).toBe(true);
   });
 
   it("advances publication before fanout and delivery", async () => {
