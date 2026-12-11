@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAdminMarketplaceReport } from "@/hooks/use-marketplace-reports";
 import { DashboardPageHeader } from "@/components/dashboard-page-header";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 
@@ -10,45 +13,26 @@ const transitions: Record<string, string[]> = { SUBMITTED: ["UNDER_REVIEW"], UND
 const severities = ["UNASSESSED", "LOW", "MEDIUM", "HIGH", "CRITICAL"];
 const resolutions = ["NO_VIOLATION", "PRODUCT_UPDATED", "PRODUCT_REMOVED", "SHOP_WARNED", "SHOP_RESTRICTED", "SHOP_SUSPENDED", "CONTENT_REMOVED", "REFERRED_FOR_FURTHER_REVIEW", "OTHER"];
 
-type AdminOption = { id: string; name: string; platformRole: string | null };
-type AdminReport = {
-  publicId: string; targetTitleSnapshot: string; targetType: string; reason: string; status: string; productId: string | null; targetSlugSnapshot: string | null;
-  reporter: { name: string; email: string } | null; createdAt: string; description: string | null; severity: string; assignedAdminId: string | null; assignedAdmin: { name: string } | null; assignedAt: string | null;
-  notes: Array<{ id: string; body: string; createdAt: string; admin: { name: string } }>;
-  activities: Array<{ id: string; type: string; fromValue: string | null; toValue: string | null; createdAt: string; actor: { name: string } | null }>;
-};
-type ApiResult<T> = { success: true; data: T } | { success: false; error: string };
 
 export function AdminReportDetailClient({ reportId }: { reportId: string }) {
-  const [report, setReport] = useState<AdminReport | null>(null);
-  const [admins, setAdmins] = useState<AdminOption[]>([]);
+  const { report, admins, error: loadError, loading, refresh, update: saveUpdate } = useAdminMarketplaceReport(reportId);
   const [note, setNote] = useState("");
   const [resolution, setResolution] = useState("NO_VIOLATION");
   const [summary, setSummary] = useState("");
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/admin/marketplace-reports/${reportId}`);
-    const value = await response.json() as ApiResult<{ report: AdminReport }>;
-    if (value.success) setReport(value.data.report); else setError(value.error);
-  }, [reportId]);
-
-  useEffect(() => {
-    const task = window.setTimeout(() => void load(), 0);
-    void fetch("/api/admin/marketplace-reports?admins=1").then((response) => response.json() as Promise<ApiResult<{ admins: AdminOption[] }>>).then((value) => { if (value.success) setAdmins(value.data.admins || []); });
-    return () => window.clearTimeout(task);
-  }, [load]);
-
-  const update = async (body: object) => {
+  const update = async (body: Record<string, unknown>) => {
     setError("");
-    const response = await fetch(`/api/admin/marketplace-reports/${reportId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const data = await response.json() as { error?: string };
-    if (!response.ok) return setError(data.error || "Update failed.");
-    setNote(""); setSummary(""); void load();
+    try {
+      await saveUpdate(body);
+      setNote(""); setSummary("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Update failed.");
+    }
   };
 
-  if (error && !report) return <p>{error}</p>;
-  if (!report) return <p className="text-sm text-muted-foreground">Loading case…</p>;
+  if (loadError && !report) return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700 dark:text-rose-300"><p>{loadError}</p><Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>Try again</Button></div>;
+  if (!report) return <div aria-busy="true" aria-label="Loading case" className="space-y-4"><Skeleton className="h-16 w-full" /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-72 rounded-xl lg:col-span-2" /><Skeleton className="h-72 rounded-xl" /></div></div>;
   const next = transitions[report.status] || [];
   const live = report.targetType === "PRODUCT" && report.productId ? `/products/${report.targetSlugSnapshot}` : report.targetType === "SHOP" && report.targetSlugSnapshot ? `/shops/${report.targetSlugSnapshot}` : null;
 

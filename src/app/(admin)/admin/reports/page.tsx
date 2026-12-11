@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table";
 import { StatusBadge } from "@/components/marketplace/status-badge";
@@ -14,67 +14,28 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { AdminMetricCard } from "@/components/admin/admin-metric-card";
 import { AlertTriangle, CircleDot, Inbox, CheckCircle2 } from "lucide-react";
-type Report = {
-  id: string;
-  publicId: string;
-  targetTitleSnapshot: string;
-  targetType: string;
-  reason: string;
-  status: string;
-  severity: string;
-  createdAt: string;
-  assignedAdmin: { name: string } | null;
-};
+import { Button } from "@/components/ui/button";
+import { useAdminMarketplaceReportQueue } from "@/hooks/use-marketplace-reports";
+import type { AdminReportSummary } from "@/lib/marketplace-reports-client";
+type Report = AdminReportSummary;
 const title = (v: string) =>
   v.replaceAll("_", " ").replace(/\b\w/g, (x) => x.toUpperCase());
 export default function AdminMarketplaceReportsPage() {
-  const [reports, setReports] = useState<Report[]>([]),
-    [metrics, setMetrics] = useState({
-      open: 0,
-      unassigned: 0,
-      critical: 0,
-      resolvedToday: 0,
-    }),
-    [view, setView] = useState(""),
+  const [view, setView] = useState(""),
     [status, setStatus] = useState(""),
     [severity, setSeverity] = useState(""),
     [type, setType] = useState(""),
     [reason, setReason] = useState(""),
-    [unassigned, setUnassigned] = useState(false),
-    [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let cancelled = false;
-    const q = new URLSearchParams({
-      ...(view ? { view } : {}),
-      ...(status ? { status } : {}),
-      ...(severity ? { severity } : {}),
-      ...(type ? { targetType: type } : {}),
-      ...(reason ? { reason } : {}),
-      ...(unassigned ? { unassigned: "true" } : {}),
-    });
-    void Promise.resolve().then(() => {
-      if (!cancelled) setLoading(true);
-    });
-    fetch(`/api/admin/marketplace-reports?${q}`)
-      .then((r) => r.json())
-      .then((v) => {
-        if (!cancelled) {
-          setReports(v.data?.items || []);
-          setMetrics(v.data?.metrics || {
-            open: 0,
-            unassigned: 0,
-            critical: 0,
-            resolvedToday: 0,
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [view, status, severity, type, reason, unassigned]);
+    [unassigned, setUnassigned] = useState(false);
+  const query = useMemo(() => new URLSearchParams({
+    ...(view ? { view } : {}),
+    ...(status ? { status } : {}),
+    ...(severity ? { severity } : {}),
+    ...(type ? { targetType: type } : {}),
+    ...(reason ? { reason } : {}),
+    ...(unassigned ? { unassigned: "true" } : {}),
+  }).toString(), [view, status, severity, type, reason, unassigned]);
+  const { reports, metrics, loading, error, refresh } = useAdminMarketplaceReportQueue(query);
   const columns = useMemo<ColumnDef<Report, unknown>[]>(
     () => [
       {
@@ -249,6 +210,12 @@ export default function AdminMarketplaceReportsPage() {
           Unassigned only
         </label>
       </div>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700 dark:text-rose-300">
+          <p>{error}</p>
+          <Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>Try again</Button>
+        </div>
+      )}
       <DataTable
         columns={columns}
         data={reports}

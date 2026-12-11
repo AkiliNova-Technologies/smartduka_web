@@ -6,7 +6,10 @@ const source = readFileSync(resolve(process.cwd(), "src/app/(admin)/admin/revenu
 
 describe("admin platform revenue UI", () => {
   it("uses the shared server-side table and pagination controls", () => {
-    expect(source).toContain('fetch(`/api/admin/revenue?${q}`');
+    // Transport lives in the typed client; the page consumes the hook.
+    expect(source).toContain("useAdminPlatformRevenue(query)");
+    expect(source).not.toContain("fetch(");
+    expect(readFileSync(resolve(process.cwd(), "src/lib/admin-finance-client.ts"), "utf8")).toContain("`/api/admin/revenue?${query}`");
     expect(source).toContain("<DataTable");
     expect(source).toContain("<PaginationControls");
     expect(source).toContain("<Sheet");

@@ -9,7 +9,7 @@ import React, {
   useRef,
 } from "react";
 import { useAuth } from "@/providers/AuthProvider";
-import { fetchApi, authHeaders } from "@/lib/providers/useProviderFetch";
+import { userDataClient, type PlaceOrderInput } from "@/lib/user-data-client";
 import { toast } from "sonner";
 import { trackProductViewAction } from "@/actions/recently-viewed";
 import { getRecentlyViewedAction } from "@/actions/recently-viewed";
@@ -224,7 +224,7 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
     if (!uid) return;
     setSettingsLoading(true);
     try {
-      const data = await fetchApi<UserSettings>("/api/settings", { headers: authHeaders() });
+      const data = await userDataClient.getSettings();
       setSettings(data);
     } catch {
       // Keep defaults on error
@@ -244,11 +244,7 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
       const previous = { ...settings };
       setSettings((prev) => ({ ...prev, ...updates }));
       try {
-        const data = await fetchApi<UserSettings>("/api/settings", {
-          method: "PATCH",
-          headers: authHeaders(),
-          body: JSON.stringify(updates),
-        });
+        const data = await userDataClient.updateSettings(updates);
         setSettings(data);
         const profileUpdate = Object.keys(updates).some((key) => ["fullName", "phoneNumber", "avatarUrl"].includes(key));
         toast.success(getPersonalityToastMessage(profileUpdate ? "toast.profile.updated" : "toast.preferences.updated", personality));
@@ -333,8 +329,7 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
     if (!uid) return;
     setWishlistLoading(true);
     try {
-      const data = await fetchApi<{ items: WishlistItem[] }>("/api/wishlist", { headers: authHeaders() });
-      setWishlist(data.items || []);
+      setWishlist(await userDataClient.listWishlist());
     } catch {
       // Silent
     } finally {
@@ -360,19 +355,12 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
         setWishlist((prev) => [...prev, { ...item, addedAt: new Date().toISOString() }]);
       }
       try {
-        const response = await fetch("/api/wishlist", {
-          method: exists ? "DELETE" : "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ productId: item.productId }),
-        });
-        if (!response.ok) {
-          await fetchWishlist();
-          toast.error("Failed to update wishlist");
-          return;
-        }
+        await (exists ? userDataClient.removeFromWishlist(item.productId) : userDataClient.addToWishlist(item.productId));
         toast.success(getPersonalityToastMessage(exists ? "toast.wishlist.removed" : "toast.wishlist.added", personality));
       } catch {
+        // Roll the optimistic change back to the server's state.
         await fetchWishlist();
+        toast.error("Failed to update wishlist");
       }
     },
     [wishlist, fetchWishlist, personality],
@@ -382,20 +370,12 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
     async (productId: string) => {
       setWishlist((prev) => prev.filter((i) => i.productId !== productId));
       try {
-        const response = await fetch("/api/wishlist", {
-          method: "DELETE",
-          headers: authHeaders(),
-          body: JSON.stringify({ productId }),
-        });
-        if (response.ok) {
-          await fetchWishlist();
-          toast.success(getPersonalityToastMessage("toast.wishlist.removed", personality));
-        } else {
-          await fetchWishlist();
-          toast.error("Failed to update wishlist");
-        }
+        await userDataClient.removeFromWishlist(productId);
+        await fetchWishlist();
+        toast.success(getPersonalityToastMessage("toast.wishlist.removed", personality));
       } catch {
         await fetchWishlist();
+        toast.error("Failed to update wishlist");
       }
     },
     [fetchWishlist, personality],
@@ -416,8 +396,8 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
     ordersAbortRef.current = controller;
     setOrdersLoading(true);
     try {
-      const data = await fetchApi<{ orders: UserOrder[] }>("/api/orders", { headers: authHeaders(), signal: controller.signal });
-      if (ordersIdentityRef.current === identity && ordersGenerationRef.current === generation) setOrders(data.orders || []);
+      const nextOrders = await userDataClient.listOrders(controller.signal);
+      if (ordersIdentityRef.current === identity && ordersGenerationRef.current === generation) setOrders(nextOrders);
     } catch {
       // The paginated orders screen owns its visible error state. Keep legacy
       // provider consumers isolated without converting a failed request to []).
@@ -438,33 +418,12 @@ export function UserDataProvider({ children }: { children: React.ReactNode }) {
   }, [uid]);
 
   const placeOrder = useCallback(
-    async (input: {
-      items: { productId: string; variantId?: string | null; quantity: number }[];
-      shippingAddress?: string;
-      shippingPhone: string;
-      deliveryDistrict?: string;
-      fulfillmentSelections?: { vendorId: string; method: "DELIVERY" | "PICKUP"; branchId?: string; pickupContact?: string }[];
-      paymentGateway: "MTN_MOMO" | "AIRTEL_MONEY";
-      checkoutRequestId: string;
-      notes?: string;
-    }) => {
+    async (input: PlaceOrderInput) => {
       if (!uid) return { success: false, error: "Not authenticated" };
       try {
-        const response = await fetch("/api/orders", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify(input),
-        });
-        if (response.ok) {
-          const body = await response.json().catch(() => ({}));
-          await refreshOrders();
-          return {
-            success: true,
-            orderId: typeof body?.data?.order?.id === "string" ? body.data.order.id : undefined,
-          };
-        }
-        const body = await response.json().catch(() => ({}));
-        return { success: false, error: body.error || "Failed to place order" };
+        const orderId = await userDataClient.placeOrder(input);
+        await refreshOrders();
+        return { success: true, orderId };
       } catch (err: unknown) {
         return {
           success: false,

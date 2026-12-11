@@ -19,7 +19,7 @@ import {
   deleteCategoryAction,
   setCategoryStatusAction,
 } from "@/actions/category";
-import { fetchApi } from "@/lib/providers/useProviderFetch";
+import { catalogClient } from "@/lib/catalog-client";
 import type { Product, CategoryTree } from "@/types/marketplace";
 
 // ==========================================
@@ -146,7 +146,7 @@ export function VendorCatalogProvider({
 
   const fetchCategories = useCallback(async () => {
     if (categoriesRequestRef.current) return categoriesRequestRef.current;
-    const request = (async () => { setCategoriesLoading(true); try { const data = await fetchApi<CategoryTree[]>(`/api/categories?mode=tree${includeInactiveCategories ? "&includeInactive=true" : ""}`); setCategories(data); } catch { /* Categories are non-critical. */ } finally { setCategoriesLoading(false); } })();
+    const request = (async () => { setCategoriesLoading(true); try { const data = await catalogClient.categoryTree({ includeInactive: includeInactiveCategories }); setCategories(data); } catch { /* Categories are non-critical. */ } finally { setCategoriesLoading(false); } })();
     categoriesRequestRef.current = request;
     try { await request; } finally { categoriesRequestRef.current = null; }
   }, [includeInactiveCategories]);
@@ -241,14 +241,14 @@ export function VendorCatalogProvider({
   // FETCH PRODUCTS
   // ==========================================
 
-  const buildProductsUrl = useCallback(() => vendorId ? "/api/vendor/products" : "/api/products", [vendorId]);
+  const loadProducts = useCallback(() => vendorId ? catalogClient.vendorProducts() : catalogClient.publicProducts(), [vendorId]);
 
   const fetchProducts = useCallback(async () => {
     if (productsRequestRef.current) return productsRequestRef.current;
-    const request = (async () => { setProductsLoading(true); setError(null); try { const data = await fetchApi<Product[]>(buildProductsUrl()); setProducts(data); } catch (err: unknown) { setError(getErrorMessage(err)); } finally { setProductsLoading(false); } })();
+    const request = (async () => { setProductsLoading(true); setError(null); try { const data = await loadProducts(); setProducts(data); } catch (err: unknown) { setError(getErrorMessage(err)); } finally { setProductsLoading(false); } })();
     productsRequestRef.current = request;
     try { await request; } finally { productsRequestRef.current = null; }
-  }, [buildProductsUrl]);
+  }, [loadProducts]);
 
   const refreshProducts = useCallback(() => {
     fetchProducts();

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { uploadImageToSupabase } from "@/lib/supabase/upload-image";
+import { vendorDocumentsClient } from "@/lib/vendor-documents-client";
 import {
   uploadVerificationDocument,
   deleteVendorDocument,
@@ -100,7 +101,7 @@ export function DocumentsTab({ initialDocuments, onDocumentsChanged }: Documents
   const selectedTypeConfig = DOCUMENT_TYPES.find((t) => t.value === selectedType);
 
   return (
-    <div className="bg-card text-card-foreground border border-border/60 rounded-2xl shadow-[0_16px_40px_-12px_rgba(0,0,0,0.03)] dark:shadow-none overflow-hidden animate-in fade-in-50 duration-200">
+    <div className="bg-card text-card-foreground border border-border/60 rounded-2xl shadow-soft dark:shadow-none overflow-hidden animate-in fade-in-50 duration-200">
       <div className="p-6 border-b border-border/60 bg-muted/30">
         <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
           Verification Documents
@@ -201,7 +202,7 @@ export function DocumentsTab({ initialDocuments, onDocumentsChanged }: Documents
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-3">
                     <a
-                      href={`/api/vendor/documents/profile/${doc.id}`}
+                      href={vendorDocumentsClient.profileDocumentUrl(doc.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[10px] font-bold text-primary hover:underline"

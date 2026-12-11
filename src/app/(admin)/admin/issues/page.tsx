@@ -12,22 +12,20 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { DeleteDialog } from "@/components/alert-dialog";
 import { shortReference } from "@/lib/admin-operations";
+import { useAdminCustomerIssues } from "@/hooks/use-admin-finance";
+import type { CustomerIssue, CustomerIssueKind } from "@/lib/admin-finance-client";
 
-type Issue = { id:string; status:string; subOrderId:string; createdAt:string; reason:string; amount?:string|number; currency?:string; customerId?:string; vendorId?:string; orderId?:string; openedAt?:string; items?:Array<{quantity:number}> };
-type Tab = "returns" | "refunds" | "disputes";
+type Issue = CustomerIssue;
+type Tab = CustomerIssueKind;
 const date = (v?: string) => v ? new Intl.DateTimeFormat("en-UG", { day:"numeric", month:"short", year:"numeric" }).format(new Date(v)) : "—";
 const money = (v: string|number|undefined, c?: string) => v == null ? "—" : new Intl.NumberFormat("en-UG", { style:"currency", currency:c || "UGX", maximumFractionDigits:2 }).format(Number(v));
 const Badge = ({value}:{value:string}) => <StatusBadge status={value} />;
 
 export default function AdminIssuesPage() {
   const [tab, setTab] = React.useState<Tab>("returns");
-  const [records, setRecords] = React.useState<Record<Tab,Issue[]>>({returns:[],refunds:[],disputes:[]});
-  const [loading, setLoading] = React.useState(true); const [error, setError] = React.useState("");
+  const { records, loading, error, refresh: load, update } = useAdminCustomerIssues();
   const [selected, setSelected] = React.useState<Issue|null>(null); const [confirm, setConfirm] = React.useState<{item:Issue; action:string}|null>(null); const [reason,setReason]=React.useState(""); const [saving,setSaving]=React.useState(false);
-  const load = React.useCallback(async () => { setLoading(true); setError(""); try { const responses=await Promise.all(["returns","refunds","disputes"].map((name)=>fetch(`/api/admin/${name}`,{cache:"no-store"}).then(async r=>({r,json:await r.json()})))); const next={} as Record<Tab,Issue[]>; for (const [i,key] of (["returns","refunds","disputes"] as Tab[]).entries()) { if (!responses[i].r.ok || !responses[i].json.success) throw new Error(responses[i].json.error || "Unable to load customer issues."); next[key]=responses[i].json.data; } setRecords(next); } catch (e) { setError(e instanceof Error ? e.message : "Unable to load customer issues."); } finally { setLoading(false); } },[]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- initial authenticated API request intentionally populates local view state
-  React.useEffect(()=>{ void load(); },[load]);
-  const mutate=async(item:Issue,action:string)=>{ setSaving(true); try { const endpoint=tab === "returns" ? `/api/admin/returns/${item.id}` : tab === "refunds" ? `/api/admin/refunds/${item.id}` : `/api/admin/disputes/${item.id}`; const body=tab === "disputes" ? {status:action,resolution:reason} : {action,reason}; const r=await fetch(endpoint,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const json=await r.json(); if(!r.ok||!json.success) throw new Error(json.error||"Action could not be completed."); toast.success("Customer issue updated."); setConfirm(null); setSelected(null); setReason(""); await load(); } catch(e){toast.error(e instanceof Error?e.message:"Action could not be completed.");} finally {setSaving(false);} };
+  const mutate=async(item:Issue,action:string)=>{ setSaving(true); try { await update(tab,item.id,action,reason); toast.success("Customer issue updated."); setConfirm(null); setSelected(null); setReason(""); } catch(e){toast.error(e instanceof Error?e.message:"Action could not be completed.");} finally {setSaving(false);} };
   const columns=React.useMemo<ColumnDef<Issue>[]>(()=> [
     {accessorKey:"id",header:"Reference",cell:({row})=><button className="font-mono text-xs text-muted-foreground hover:text-foreground" onClick={()=>setSelected(row.original)} title={row.original.id}>{shortReference(row.original.id)}</button>},
     {accessorKey:"reason",header:"Reason",cell:({row})=><button className="max-w-[260px] truncate text-left font-medium hover:text-primary" onClick={()=>setSelected(row.original)}>{row.original.reason || "No reason supplied"}</button>},

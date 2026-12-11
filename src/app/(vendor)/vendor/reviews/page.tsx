@@ -31,22 +31,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MediaImage } from "@/components/marketplace/media-image";
 import { PRODUCT_IMAGE_FALLBACK } from "@/lib/media";
-import { authHeaders, fetchApi } from "@/lib/providers/useProviderFetch";
+import { useVendorReviews } from "@/hooks/use-vendor-reviews";
+import type { VendorReview } from "@/lib/reviews-client";
 
 type ReviewKind = "product" | "shop";
-type Review = {
-  id: string;
-  rating: number;
-  title?: string | null;
-  comment: string | null;
-  imageUrls?: string[];
-  status: string;
-  createdAt: string;
-  user: { name: string | null };
-  product?: { name: string; images?: { url: string }[] };
-  vendorReplies: { body: string; createdAt: string }[];
-};
-type ReviewResponse = { productReviews: Review[]; shopReviews: Review[] };
+type Review = VendorReview;
 type ReplyFilter = "all" | "replied" | "awaiting";
 
 function date(value: string) {
@@ -121,35 +110,11 @@ function ReviewsSkeleton() {
 
 export default function VendorReviewsPage() {
   const [tab, setTab] = React.useState<ReviewKind>("product");
-  const [data, setData] = React.useState<ReviewResponse>({
-    productReviews: [],
-    shopReviews: [],
-  });
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const { data, loading, error, load, reply, report } = useVendorReviews();
   const [rating, setRating] = React.useState("all");
   const [replyFilter, setReplyFilter] = React.useState<ReplyFilter>("all");
   const [status, setStatus] = React.useState("all");
   const [selected, setSelected] = React.useState<Review | null>(null);
-  const requestRef = React.useRef<Promise<void> | null>(null);
-
-  const load = React.useCallback(async () => {
-    if (requestRef.current) return requestRef.current;
-    const request = (async () => { setLoading(true); setError(null); try { setData(
-        await fetchApi<ReviewResponse>("/api/vendor/reviews", {
-          headers: authHeaders(),
-        }),
-      );
-    } catch { setError("We couldn’t load your reviews. Please try again."); } finally { setLoading(false); } })();
-    requestRef.current = request;
-    try { await request; } finally { requestRef.current = null; }
-  }, []);
-
-  React.useEffect(() => {
-    queueMicrotask(() => {
-      void load();
-    });
-  }, [load]);
 
   const reviews = tab === "product" ? data.productReviews : data.shopReviews;
   const publishedProductReviews = React.useMemo(
@@ -419,6 +384,8 @@ export default function VendorReviewsPage() {
         review={selected}
         onOpenChange={(open) => !open && setSelected(null)}
         onUpdated={load}
+        onReply={reply}
+        onReport={report}
       />
     </div>
   );
@@ -475,11 +442,15 @@ function ReviewDetailsSheet({
   review,
   onOpenChange,
   onUpdated,
+  onReply,
+  onReport,
 }: {
   kind: ReviewKind;
   review: Review | null;
   onOpenChange: (open: boolean) => void;
   onUpdated: () => Promise<void>;
+  onReply: (kind: ReviewKind, reviewId: string, body: string) => Promise<unknown>;
+  onReport: (kind: ReviewKind, reviewId: string, reason: string) => Promise<unknown>;
 }) {
   const [reply, setReply] = React.useState(() =>
     review ? replyFor(review)?.body || "" : "",
@@ -494,11 +465,7 @@ function ReviewDetailsSheet({
     if (!review || !reply.trim()) return;
     setSaving(true);
     try {
-      await fetchApi(`/api/vendor/reviews/${kind}/${review.id}/reply`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ body: reply }),
-      });
+      await onReply(kind, review.id, reply);
       toast.success(existingReply ? "Reply updated." : "Reply posted.");
       await onUpdated();
       onOpenChange(false);
@@ -512,11 +479,7 @@ function ReviewDetailsSheet({
     if (!review || !reportReason.trim()) return;
     setSaving(true);
     try {
-      await fetchApi(`/api/reviews/${kind}/${review.id}/report`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ reason: reportReason }),
-      });
+      await onReport(kind, review.id, reportReason);
       toast.success("Review reported for moderation.");
       setShowReport(false);
       setReportReason("");

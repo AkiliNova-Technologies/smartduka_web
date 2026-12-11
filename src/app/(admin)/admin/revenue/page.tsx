@@ -28,41 +28,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAdminPlatformRevenue } from "@/hooks/use-admin-finance";
+import type { PlatformRevenueRow as Row } from "@/lib/admin-finance-client";
 
-type Payment = {
-  status: string;
-  provider: string;
-  reference: string | null;
-  lastChecked?: string | null;
-} | null;
-type Row = {
-  id: string;
-  vendor: string;
-  type: string;
-  status: string;
-  serviceValue: string;
-  creditApplied: string;
-  cashAmount: string;
-  createdAt: string;
-  updatedAt: string;
-  campaign: { id: string; productName: string | null; status: string } | null;
-  payment: Payment;
-};
-type Data = {
-  rows: Row[];
-  counts: {
-    cashRevenue: number;
-    pending: number;
-    promotionRevenue: number;
-    needsReview: number;
-  };
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  };
-};
 const statuses = [
   ["ALL", "All"],
   ["PENDING", "Pending"],
@@ -104,56 +72,23 @@ const paymentLabel = (r: Row) =>
       }[r.payment.status] ?? label(r.payment.status));
 
 export default function RevenuePage() {
-  const [data, setData] = React.useState<Data>({
-      rows: [],
-      counts: {
-        cashRevenue: 0,
-        pending: 0,
-        promotionRevenue: 0,
-        needsReview: 0,
-      },
-      pagination: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
-    }),
-    [status, setStatus] = React.useState("ALL"),
+  const [status, setStatus] = React.useState("ALL"),
     [type, setType] = React.useState("ALL"),
     [search, setSearch] = React.useState(""),
     [page, setPage] = React.useState(1),
     [pageSize, setPageSize] = React.useState(25),
-    [loading, setLoading] = React.useState(true),
     [selected, setSelected] = React.useState<Row | null>(null);
-  const load = React.useCallback(async (signal: AbortSignal) => {
-    setLoading(true);
-    try {
-      const q = new URLSearchParams({
-        filter: status,
-        type,
-        page: String(page),
-        pageSize: String(pageSize),
-      });
-      if (search) q.set("search", search);
-      const r = await fetch(`/api/admin/revenue?${q}`, {
-          cache: "no-store",
-          signal,
-        }),
-        b = await r.json();
-      if (r.ok && b.data) setData(b.data);
-    } catch (error) {
-      if (!signal.aborted) throw error;
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }, [status, type, page, pageSize, search]);
-  React.useEffect(() => {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      void load(controller.signal);
+  const query = React.useMemo(() => {
+    const q = new URLSearchParams({
+      filter: status,
+      type,
+      page: String(page),
+      pageSize: String(pageSize),
     });
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [load]);
+    if (search) q.set("search", search);
+    return q.toString();
+  }, [status, type, page, pageSize, search]);
+  const { data, loading, error, refresh } = useAdminPlatformRevenue(query);
   const cols = React.useMemo<ColumnDef<Row>[]>(
     () => [
       {
@@ -268,6 +203,12 @@ export default function RevenuePage() {
           tone="danger"
         />
       </section>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-700 dark:text-rose-300">
+          <p>{error}</p>
+          <Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>Try again</Button>
+        </div>
+      )}
       <DataTable
         columns={cols}
         data={data.rows}

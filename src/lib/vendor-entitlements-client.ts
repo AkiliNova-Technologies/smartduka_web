@@ -17,7 +17,8 @@ export type VendorEntitlementSnapshotDto = {
   graceEndsAt: string | null;
   pendingPlanChange: null;
 };
-export type VendorEntitlementResponse = { entitlement: VendorEntitlementSnapshotDto; daysRemaining: number; subscriptionPaymentState: "PENDING" | "NEEDS_REVIEW" | null };
+/** `status` is the legacy summary the route spreads alongside the snapshot. */
+export type VendorEntitlementResponse = { entitlement: VendorEntitlementSnapshotDto; status?: "ACTIVE_SUBSCRIPTION" | "TRIAL" | "LIMITED"; daysRemaining: number; subscriptionPaymentState: "PENDING" | "NEEDS_REVIEW" | null };
 
 export class VendorEntitlementClientError extends Error {
   constructor(message: string, readonly code?: string, readonly details?: Record<string, unknown>) { super(message); }

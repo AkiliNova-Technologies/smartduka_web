@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, CreditCard, MapPin, Package, Truck } from "lucide-react";
 import { useCustomerOrder } from "@/hooks/use-customer-orders";
-import { authHeaders } from "@/lib/providers/useProviderFetch";
 import {
   fulfillmentSummary,
   paymentSummary,
@@ -42,7 +41,7 @@ export function OrderDetailFallback() {
 }
 
 export function OrderDetailClient({ orderId }: { orderId: string }) {
-  const { order, state, error: loadError, retry } = useCustomerOrder(orderId);
+  const { order, state, error: loadError, retry, startPayment } = useCustomerOrder(orderId);
   const [selected, setSelected] = useState<
     Record<string, "MTN_MOMO" | "AIRTEL_MONEY">
   >({});
@@ -100,19 +99,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
     setBusy(subOrderId);
     setPaymentError("");
     try {
-      const response = await fetch(`/api/v1/orders/${order.id}/payments`, {
-        method: "POST",
-        headers: { ...authHeaders(), "content-type": "application/json" },
-        body: JSON.stringify({
-          subOrderId,
-          provider,
-          paymentRequestId: crypto.randomUUID(),
-        }),
-      });
-      const body = await response.json();
-      if (!response.ok)
-        throw new Error(body.error?.message || "Unable to start this payment.");
-      await retry();
+      await startPayment(subOrderId, provider);
     } catch (cause) {
       setPaymentError(
         cause instanceof Error

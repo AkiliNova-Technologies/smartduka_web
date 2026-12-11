@@ -43,7 +43,9 @@ describe("Cache Components marketplace boundaries", () => {
   it("isolates pathname-aware mobile navigation and deduplicates review eligibility reads", () => {
     expect(source("src/app/(customer)/layout.tsx")).toContain("<MobileCommerceNavFallback />");
     const reviewEntry = source("src/components/reviews/ReviewEntryPoint.tsx");
-    expect(reviewEntry).toContain("eligibilityRequests");
+    // De-duplication lives with the transport in the typed reviews client.
+    expect(reviewEntry).toContain("useReviewEligibility");
+    expect(source("src/lib/reviews-client.ts")).toContain("eligibilityRequests");
     expect(reviewEntry).toContain("<Suspense fallback={<ReviewEntryPointFallback />}>");
   });
 });

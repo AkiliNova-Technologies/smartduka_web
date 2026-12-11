@@ -1,6 +1,7 @@
 "use client";
 
 import type { UserOrder } from "@/providers/UserDataProvider";
+import { apiRequest } from "@/lib/api-request";
 
 export class OrderRequestError extends Error {
   constructor(message: string, public readonly status: number, public readonly code?: string) { super(message); }
@@ -28,4 +29,8 @@ export const OrderClient = {
     return body as OrderPage;
   },
   get(id: string, signal?: AbortSignal) { return request<UserOrder>(`/api/v1/orders/${encodeURIComponent(id)}`, signal); },
+  /** Starts one shop's payment; the server routes it to that vendor's merchant account. */
+  startPayment(orderId: string, input: { subOrderId: string; provider: "MTN_MOMO" | "AIRTEL_MONEY"; paymentRequestId: string }) {
+    return apiRequest(`/api/v1/orders/${encodeURIComponent(orderId)}/payments`, { method: "POST", json: input, fallbackError: "Unable to start this payment." });
+  },
 };

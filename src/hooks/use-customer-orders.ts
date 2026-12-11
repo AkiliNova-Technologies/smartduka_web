@@ -42,5 +42,9 @@ export function useCustomerOrder(orderId: string) {
     catch (cause) { if (current !== generation.current || controller.signal.aborted) return; if (cause instanceof OrderRequestError && cause.status === 404) setState("not-found"); else { setError(cause instanceof Error ? cause.message : "Unable to load this order."); setState("error"); } }
   }, [orderId, sessionReady, uid]);
   useEffect(() => { let active = true; queueMicrotask(() => { if (active) { setOrder(null); setState("loading"); void load(); } }); return () => { active = false; generation.current += 1; abortRef.current?.abort(); }; }, [load, sessionRevision]);
-  return { order, state, error, retry: load };
+  const startPayment = useCallback(async (subOrderId: string, provider: "MTN_MOMO" | "AIRTEL_MONEY") => {
+    await OrderClient.startPayment(orderId, { subOrderId, provider, paymentRequestId: crypto.randomUUID() });
+    await load();
+  }, [load, orderId]);
+  return { order, state, error, retry: load, startPayment };
 }

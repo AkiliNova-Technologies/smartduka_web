@@ -3,17 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { usePaymentRecheck } from "@/hooks/use-admin-finance";
 
 export function PaymentRecheckButton({ paymentIntentId, enabled }: { paymentIntentId: string; enabled: boolean }) {
   const router = useRouter();
+  const recheckPayment = usePaymentRecheck();
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const recheck = async () => {
     setChecking(true); setError("");
     try {
-      const response = await fetch(`/api/admin/payment-intents/${paymentIntentId}/reconcile`, { method: "POST" });
-      const body = await response.json();
-      if (!response.ok || body.data?.outcome === "RETRY_SCHEDULED") throw new Error("Unable to confirm payment status.");
+      await recheckPayment(paymentIntentId);
       router.refresh();
     } catch {
       setError("Could not confirm the latest status from MTN. The payment state has not been changed.");

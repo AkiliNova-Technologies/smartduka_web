@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable react-hooks/set-state-in-effect -- loads account-scoped data after mount */
 import * as React from "react";
 import { Check, CircleDollarSign, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,42 +17,15 @@ import { DataTable } from "@/components/data-table";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 import { ResourceUsageGrid } from "@/components/vendor/resource-usage";
 import { useVendorEntitlement } from "@/hooks/use-vendor-entitlement";
+import { useVendorSubscription } from "@/hooks/use-vendor-subscription";
+import type { SubscriptionHistoryItem, SubscriptionPlan } from "@/lib/vendor-subscription-client";
 import { type ColumnDef, type Row } from "@tanstack/react-table";
-type Plan = {
-  code: string;
-  name: string;
-  description: string | null;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  currency: string;
-  staffSeats: number;
-  features: unknown;
-};
-type Item = {
-  id: string;
-  plan: { code: string; name: string };
-  status: string;
-  currentPeriodStart: string | null;
-  currentPeriodEnd: string | null;
-  billingInterval: "MONTHLY" | "YEARLY";
-  amount: string;
-  payment: { status: string; reference: string | null } | null;
-};
+type Plan = SubscriptionPlan;
+type Item = SubscriptionHistoryItem;
 type PlanComparison = {
   id: string;
   feature: string;
   values: Record<string, string>;
-};
-type Data = {
-  entitlement: {
-    status: string;
-    daysRemaining: number;
-    trialStartedAt: string | null;
-    trialEndsAt: string | null;
-    activeSubscription: { plan: Plan; currentPeriodEnd: string | null } | null;
-  };
-  plans: Plan[];
-  history: Item[];
 };
 const names: Record<string, string> = {
   PRODUCT_MANAGEMENT: "Product management",
@@ -76,100 +48,30 @@ const list = (p: Plan) =>
       ? new Intl.DateTimeFormat("en-UG", { dateStyle: "medium" }).format(
           new Date(x),
         )
-      : "—",
-  error = (b: unknown, f: string) =>
-    b &&
-    typeof b === "object" &&
-    "error" in b &&
-    b.error &&
-    typeof b.error === "object" &&
-    "message" in b.error &&
-    typeof b.error.message === "string"
-      ? b.error.message
-      : f;
+      : "—";
 export default function SubscriptionPage() {
   const authoritative = useVendorEntitlement();
-  const [data, setData] = React.useState<Data | null>(null),
-    [ready, setReady] = React.useState(false),
-    [failure, setFailure] = React.useState(""),
-    [selected, setSelected] = React.useState<Plan | null>(null),
+  const { data, ready, failure, load, busy, purchase } = useVendorSubscription();
+  const [selected, setSelected] = React.useState<Plan | null>(null),
     [phone, setPhone] = React.useState(""),
     [notice, setNotice] = React.useState(""),
-    [busy, setBusy] = React.useState(false),
     [billingInterval, setBillingInterval] = React.useState<"MONTHLY" | "YEARLY">("MONTHLY");
-  const load = React.useCallback(async () => {
-    setFailure("");
-    try {
-      const [a, b] = await Promise.all([
-          fetch("/api/v1/vendor/subscription", { cache: "no-store" }),
-          fetch("/api/v1/vendor/platform-payments", { cache: "no-store" }),
-        ]),
-        body = await a.json();
-      if (!a.ok)
-        throw new Error(error(body, "Unable to load subscription packages."));
-      setData(body.data);
-      if (b.ok) setReady(Boolean((await b.json()).data.ready));
-    } catch (e) {
-      setData(null);
-      setFailure(
-        e instanceof Error
-          ? e.message
-          : "Unable to load subscription packages.",
-      );
-    }
-  }, []);
-  React.useEffect(() => {
-    void load();
-  }, [load]);
   const pay = async () => {
     if (!selected || !phone.trim())
       return setNotice("Enter the MTN mobile-money number to continue.");
-    setBusy(true);
     try {
-      let lifecycleIntentId: string | undefined;
-      if (data?.entitlement.activeSubscription) {
-        const change = await fetch("/api/v1/vendor/subscription/plan-change", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ planCode: selected.code, billingInterval, idempotencyKey: crypto.randomUUID() }),
-          }),
-          changeBody = await change.json();
-        if (!change.ok) throw new Error(error(changeBody, "Unable to schedule the subscription change."));
-        lifecycleIntentId = changeBody.data.id;
-      }
-      const order = await fetch("/api/v1/vendor/subscription", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            planCode: selected.code,
-            billingInterval,
-            idempotencyKey: crypto.randomUUID(),
-            lifecycleIntentId,
-          }),
-        }),
-        ob = await order.json();
-      if (!order.ok) throw new Error(error(ob, "Unable to create purchase."));
-      const payment = await fetch("/api/v1/vendor/platform-payments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            revenueOrderId: ob.data.id,
-            payerPhone: phone.trim(),
-            idempotencyKey: crypto.randomUUID(),
-          }),
-        }),
-        pb = await payment.json();
-      if (!payment.ok) throw new Error(error(pb, "Unable to start payment."));
+      await purchase({
+        plan: selected,
+        billingInterval,
+        payerPhone: phone.trim(),
+        hasActiveSubscription: Boolean(data?.entitlement.activeSubscription),
+      });
       setSelected(null);
       setNotice(
         "Payment request sent. Your plan activates only after MTN confirms payment.",
       );
-      await load();
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Unable to start payment.");
-      await load();
-    } finally {
-      setBusy(false);
     }
   };
   const columns = React.useMemo<ColumnDef<Item>[]>(

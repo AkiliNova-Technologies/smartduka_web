@@ -11,7 +11,7 @@ import React, {
 import { useAuth } from "@/providers/AuthProvider";
 import { getMyVendorApplication, getMyVendorProfile } from "@/actions/vendor";
 import { getMyFullVendorProfile } from "@/actions/vendor-settings";
-import { fetchApi, authHeaders } from "@/lib/providers/useProviderFetch";
+import { publicStoresClient, vendorOrdersClient } from "@/lib/vendor-orders-client";
 import type { VerificationStatus, DocumentType } from "@prisma/client";
 
 export interface VendorDocument {
@@ -78,7 +78,7 @@ export interface PublicStore {
   products: { images: { url: string }[]; categoryId: string | null }[];
 }
 
-interface VendorSubOrder {
+export interface VendorSubOrder {
   id: string;
   subOrderNumber: string;
   status: string;
@@ -214,11 +214,7 @@ export function VendorDataProvider({
       if (!profile?.id || !uid) return;
       setVendorOrdersLoading(true);
       try {
-        const data = await fetchApi<{ orders: VendorSubOrder[] }>(
-          "/api/vendors/orders",
-          { headers: authHeaders() },
-        );
-        setVendorOrders(data.orders || []);
+        setVendorOrders(await vendorOrdersClient.list());
       } catch {
         // Silent
       } finally {
@@ -234,24 +230,9 @@ export function VendorDataProvider({
   const updateSubOrderStatus = useCallback(
     async (subOrderId: string, status: string) => {
       if (!uid) throw new Error("You must be signed in to update an order.");
-      const response = await fetch(`/api/vendors/orders/${subOrderId}`, {
-        method: "PATCH",
-        headers: authHeaders(),
-        body: JSON.stringify({ status }),
-      });
-      const body = (await response.json().catch(() => ({}))) as {
-        success?: boolean;
-        data?: { status?: string };
-      };
-      if (!response.ok || !body.success || !body.data?.status) {
-        throw new Error(
-          response.status === 409
-            ? "The order changed. Refresh and try again."
-            : "This order can no longer be moved to that status.",
-        );
-      }
+      const recorded = await vendorOrdersClient.updateStatus(subOrderId, status);
       await refreshVendorOrdersRef.current();
-      return body.data.status;
+      return recorded;
     },
     [uid],
   );
@@ -392,10 +373,7 @@ export function usePublicStores() {
 
     storesFetchPromise = (async () => {
       try {
-        const response = await fetch("/api/vendors/public");
-        if (!response.ok) throw new Error("Failed to fetch stores");
-        const json = await response.json();
-        const storesList = json.success ? json.data : json.stores || [];
+        const storesList = await publicStoresClient.list();
         cachedStores = storesList;
         setSessionStores(storesList);
         cachedStoresError = null;

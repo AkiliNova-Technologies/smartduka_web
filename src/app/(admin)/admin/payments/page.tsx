@@ -6,8 +6,8 @@ import {
   buildPaymentColumns,
   buildPaymentStatCards,
   type AdminPaymentRow,
-  type PaymentCounts,
 } from "@/components/admin/payment-table";
+import { useAdminPaymentOperations } from "@/hooks/use-admin-finance";
 import { DataTable } from "@/components/data-table";
 import { DataTableStatusFilter } from "@/components/data-table-status-filter";
 import { Button } from "@/components/ui/button";
@@ -25,16 +25,6 @@ const filters = [
   "NEEDS_REVIEW",
 ] as const;
 type Filter = (typeof filters)[number];
-type AdminPaymentsResponse = {
-  rows: AdminPaymentRow[];
-  counts: PaymentCounts;
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  };
-};
 
 const label = (value: string) =>
   value
@@ -47,66 +37,18 @@ export default function AdminPaymentsPage() {
   const [submittedSearch, setSubmittedSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(25);
-  const [data, setData] = React.useState<AdminPaymentsResponse>({
-    rows: [],
-    counts: { pending: 0, delayed: 0, stuck: 0, reversed: 0, needsReview: 0 },
-    pagination: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
-  });
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState("");
-  const [reload, setReload] = React.useState(0);
   const [selected, setSelected] = React.useState<AdminPaymentRow | null>(null);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const params = new URLSearchParams({
-          filter,
-          page: String(page),
-          pageSize: String(pageSize),
-        });
-        if (submittedSearch.trim())
-          params.set("search", submittedSearch.trim());
-        const response = await fetch(`/api/admin/payments?${params}`, {
-          signal: controller.signal,
-        });
-        const body = await response.json();
-        if (!response.ok)
-          throw new Error(body.error || "Unable to load payment operations.");
-        const next = body.data as Partial<AdminPaymentsResponse>;
-        setData({
-          rows: Array.isArray(next.rows) ? next.rows : [],
-          counts:
-            next.counts && typeof next.counts === "object"
-              ? (next.counts as PaymentCounts)
-              : {
-                  pending: 0,
-                  delayed: 0,
-                  stuck: 0,
-                  reversed: 0,
-                  needsReview: 0,
-                },
-          pagination:
-            next.pagination && typeof next.pagination === "object"
-              ? (next.pagination as AdminPaymentsResponse["pagination"])
-              : { page, pageSize, total: 0, totalPages: 0 },
-        });
-      } catch (cause) {
-        if ((cause as Error).name !== "AbortError")
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : "Unable to load payment operations.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [filter, page, pageSize, submittedSearch, reload]);
+  const query = React.useMemo(() => {
+    const params = new URLSearchParams({
+      filter,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (submittedSearch.trim())
+      params.set("search", submittedSearch.trim());
+    return params.toString();
+  }, [filter, page, pageSize, submittedSearch]);
+  const { data, loading, error, refresh } = useAdminPaymentOperations(query, { page, pageSize });
 
   const columns = React.useMemo(() => buildPaymentColumns(setSelected), []);
   const metricCards = buildPaymentStatCards(data.counts);
@@ -140,7 +82,7 @@ export default function AdminPaymentsPage() {
             variant="outline"
             size="sm"
             className="ml-2"
-            onClick={() => setReload((current) => current + 1)}>
+            onClick={() => void refresh()}>
             Try again
           </Button>
         </div>

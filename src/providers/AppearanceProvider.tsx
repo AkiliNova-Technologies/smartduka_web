@@ -13,17 +13,11 @@ import {
   type PlatformPersonality,
 } from "@/lib/appearance";
 import { getPersonalityToastMessage } from "@/lib/personality-messages";
+import { appearanceClient } from "@/lib/appearance-client";
 
 const GUEST_STORAGE_KEY = "smartduka_guest_appearance";
 const accountCache = new Map<string, AppearancePreferences>();
 
-async function appearanceError(response: Response): Promise<Error> {
-  const body = (await response.json().catch(() => null)) as { error?: { message?: unknown } } | null;
-  if (response.status === 401) return new Error("Your session has expired. Sign in again to save appearance preferences.");
-  if (response.status === 403) return new Error("Appearance preferences are unavailable for this account.");
-  if (response.status >= 500) return new Error("Appearance preferences are temporarily unavailable. Please try again.");
-  return new Error(typeof body?.error?.message === "string" ? body.error.message : "Could not save your appearance preferences.");
-}
 
 type AppearanceContextValue = AppearancePreferences & {
   theme: "light" | "dark";
@@ -108,15 +102,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     const request = new AbortController();
     controller.current = request;
     setLoading(!accountCache.has(uid));
-    void fetch("/api/v1/preferences/appearance", {
-      cache: "no-store",
-      signal: request.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw await appearanceError(response);
-        const body = (await response.json()) as { data?: unknown };
-        return normalizeAppearance(body.data);
-      })
+    void appearanceClient.get(request.signal)
       .then((next) => {
         if (generation.current !== nextGeneration || activeUser.current !== uid) return;
         accountCache.set(uid, next);
@@ -156,15 +142,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
       .then(async () => {
         if (activeUser.current !== userId || generation.current !== requestGeneration) return;
         setSaving(true);
-        const response = await fetch("/api/v1/preferences/appearance", {
-          method: "PATCH",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(next),
-        });
-        if (!response.ok) throw await appearanceError(response);
-        const body = (await response.json()) as { data?: unknown };
-        const saved = normalizeAppearance(body.data);
+        const saved = await appearanceClient.save(next);
         if (activeUser.current !== userId || generation.current !== requestGeneration) return;
         accountCache.set(userId, saved);
         if (appearanceRef.current.themeMode === next.themeMode && appearanceRef.current.accentColor === next.accentColor && appearanceRef.current.personality === next.personality) {

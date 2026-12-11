@@ -11,6 +11,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { useVendorTransactionDetail } from "@/hooks/use-vendor-transaction-detail";
 import { DashboardMetricCard } from "@/components/dashboard-metric-card";
 import { DataTable } from "@/components/data-table";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
@@ -99,10 +101,7 @@ export default function VendorTransactionsClient({
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [selected, setSelected] = React.useState<VendorTransactionRow | null>(
-    null,
-  );
-  const [loadingDetail, setLoadingDetail] = React.useState(false);
+  const { selected, setSelected, loading: loadingDetail, open: openDetail } = useVendorTransactionDetail();
   const updateQuery = React.useCallback(
     (next: Record<string, string | null>) => {
       const query = new URLSearchParams(params.toString());
@@ -114,18 +113,9 @@ export default function VendorTransactionsClient({
     [params, pathname, router],
   );
   const view = React.useCallback(async (row: VendorTransactionRow) => {
-    setLoadingDetail(true);
-    try {
-      const response = await fetch(`/api/v1/vendor/transactions/${row.id}`, {
-        cache: "no-store",
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error("Unable to load transaction details.");
-      setSelected(body.data as VendorTransactionRow);
-    } finally {
-      setLoadingDetail(false);
-    }
-  }, []);
+    const failure = await openDetail(row.id);
+    if (failure) toast.error(failure);
+  }, [openDetail]);
   const columns = React.useMemo<ColumnDef<VendorTransactionRow>[]>(
     () => [
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Landmark, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,20 +20,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useVendorPaymentAccounts } from "@/hooks/use-vendor-payment-accounts";
+import type { VendorPaymentAccount, VendorPaymentAccountAction } from "@/lib/vendor-payment-accounts-client";
 
-type Account = {
-  id: string;
-  provider: "MTN_MOMO" | "AIRTEL_MONEY";
-  merchantName: string | null;
-  maskedMerchantCode: string | null;
-  maskedMerchantPhone: string | null;
-  status: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
-  isDefault: boolean;
-  verificationNote: string | null;
-  createdAt: string;
-  verifiedAt: string | null;
-};
-type Action = "set-default" | "resubmit" | "delete";
+type Account = VendorPaymentAccount;
+type Action = VendorPaymentAccountAction;
 const label = (p: Account["provider"]) =>
   p === "MTN_MOMO" ? "MTN Mobile Money" : "Airtel Money";
 const statusHelp: Record<Account["status"], string> = {
@@ -50,11 +41,10 @@ const emptyForm = {
 };
 
 export function PaymentSettingsTab() {
-  const [accounts, setAccounts] = useState<Account[]>([]),
-    [show, setShow] = useState(false),
-    [error, setError] = useState(""),
+  const { accounts, loading, loadError, submit: submitAccount, apply } = useVendorPaymentAccounts();
+  const [show, setShow] = useState(false),
+    [actionError, setError] = useState(""),
     [saving, setSaving] = useState(false),
-    [loading, setLoading] = useState(true),
     [query, setQuery] = useState(""),
     [statusFilter, setStatusFilter] = useState<"ALL" | Account["status"]>(
       "ALL",
@@ -66,34 +56,7 @@ export function PaymentSettingsTab() {
     } | null>(null),
     [form, setForm] = useState(emptyForm);
   const pageSize = 5;
-  const load = async () => {
-    setLoading(true);
-    try {
-      const r = await fetch("/api/v1/vendor/payment-accounts", {
-          cache: "no-store",
-        }),
-        j = await r.json();
-      if (r.ok) setAccounts(j.data.accounts);
-      else setError(j.error?.message || "Unable to load payment accounts.");
-    } catch {
-      setError("Unable to load payment accounts.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/v1/vendor/payment-accounts", { cache: "no-store" })
-      .then(async (response) => ({ response, body: await response.json() }))
-      .then(({ response, body }) => {
-        if (cancelled) return;
-        if (response.ok) setAccounts(body.data.accounts);
-        else setError(body.error?.message || "Unable to load payment accounts.");
-      })
-      .catch(() => { if (!cancelled) setError("Unable to load payment accounts."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
+  const error = actionError || loadError || "";
   const filtered = useMemo(
     () =>
       accounts.filter(
@@ -127,18 +90,10 @@ export function PaymentSettingsTab() {
     setSaving(true);
     setError("");
     try {
-      const r = await fetch("/api/v1/vendor/payment-accounts", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(form),
-        }),
-        j = await r.json();
-      if (!r.ok)
-        return setError(j.error?.message || "Unable to submit account.");
+      await submitAccount(form);
       resetForm();
-      await load();
-    } catch {
-      setError("Unable to submit account.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to submit account.");
     } finally {
       setSaving(false);
     }
@@ -149,24 +104,10 @@ export function PaymentSettingsTab() {
     setSaving(true);
     setError("");
     try {
-      const r = await fetch(
-          `/api/v1/vendor/payment-accounts/${account.id}`,
-          action === "delete"
-            ? { method: "DELETE" }
-            : {
-                method: "PATCH",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ action }),
-              },
-        ),
-        j = await r.json();
-      if (!r.ok) setError(j.error?.message || "Unable to update account.");
-      else {
-        setPendingAction(null);
-        await load();
-      }
-    } catch {
-      setError("Unable to update account.");
+      await apply(account.id, action);
+      setPendingAction(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update account.");
     } finally {
       setSaving(false);
     }

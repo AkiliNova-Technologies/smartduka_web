@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,52 +13,24 @@ import {
 } from "@/components/ui/select";
 import { useVendorEntitlement } from "@/hooks/use-vendor-entitlement";
 import { ResourceUsage } from "@/components/vendor/resource-usage";
+import { useVendorTeam } from "@/hooks/use-vendor-team";
+import type { VendorTeamMutation } from "@/lib/vendor-team-client";
 
 const roles = ["ADMIN", "MANAGER", "STAFF", "ACCOUNTANT"];
 
-type TeamMember = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string | null;
-  status: string;
-  vendorRole: string;
-};
 
 export function TeamTab() {
   const access = useVendorEntitlement();
-  const [members, setMembers] = useState<TeamMember[]>([]);
+  const { members, staff, loadError, saving, mutate: applyChange } = useVendorTeam();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("MANAGER");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [staff, setStaff] = useState<{ used: number; limit: number; canAdd: boolean; state: string } | null>(null);
-  const load = () =>
-    fetch("/api/vendor/team")
-      .then((r) => r.json())
-      .then((v) =>
-        v.success
-          ? (setMembers(v.data.members), setStaff(v.data.staff))
-          : setError(v.error || "Unable to load shop team."),
-      )
-      .catch(() => setError("Unable to load shop team."));
-  useEffect(() => {
-    void load();
-  }, []);
-  const mutate = async (body: object) => {
-    setSaving(true);
-    setError("");
-    const response = await fetch("/api/vendor/team", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = await response.json();
-    setSaving(false);
-    if (!response.ok)
-      return setError(json.error || "Unable to update shop team.");
+  const [mutationError, setMutationError] = useState("");
+  const error = mutationError || loadError || "";
+  const mutate = async (input: VendorTeamMutation) => {
+    setMutationError("");
+    const failure = await applyChange(input);
+    if (failure) return setMutationError(failure);
     setEmail("");
-    void load();
   };
   return (
     <div className="space-y-6">

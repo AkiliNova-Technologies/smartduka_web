@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useEffect,
 } from "react";
-import { fetchApi } from "@/lib/providers/useProviderFetch";
+import { catalogClient } from "@/lib/catalog-client";
 import type { Product, CategoryTree } from "@/types/marketplace";
 
 // ==========================================
@@ -75,7 +75,7 @@ export function PublicCatalogProvider({ children }: { children: React.ReactNode 
 
     categoriesPromise = (async () => {
       try {
-        const data = await fetchApi<CategoryTree[]>("/api/categories?mode=tree");
+        const data = await catalogClient.categoryTree();
         cachedCategories = data;
         return data;
       } catch (err: unknown) {
@@ -115,7 +115,7 @@ export function PublicCatalogProvider({ children }: { children: React.ReactNode 
 
     productsPromise = (async () => {
       try {
-        const data = await fetchApi<Product[]>("/api/products");
+        const data = await catalogClient.publicProducts();
         cachedProducts = data;
         return data;
       } catch (err: unknown) {

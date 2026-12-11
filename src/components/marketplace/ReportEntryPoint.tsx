@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
+import { useSubmitMarketplaceReport } from "@/hooks/use-marketplace-reports";
 import {
   Select,
   SelectContent,
@@ -46,6 +47,7 @@ export function ReportEntryPoint({
   const { isAuthenticated, sessionReady } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const submitReport = useSubmitMarketplaceReport(targetType, targetId);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [description, setDescription] = useState("");
@@ -69,14 +71,7 @@ export function ReportEntryPoint({
       return setError("Please tell us a little more.");
     setSaving(true);
     try {
-      const response = await fetch("/api/marketplace-reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetType, targetId, reason, description }),
-      });
-      const body = await response.json();
-      if (!response.ok)
-        throw new Error(body.error || "Unable to submit report.");
+      await submitReport(reason, description);
       setDone(true);
       router.refresh();
     } catch (e) {
