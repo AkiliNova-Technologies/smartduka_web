@@ -145,7 +145,7 @@ try {
     await deleteApp(seederApp);
     appProcess = start("npm", ["run", "dev", "--", "--hostname", "127.0.0.1", "--port", String(appPort)], browserEnvironment);
     await waitFor(`${appOrigin}/login`, "isolated Next.js application", 180);
-    const playwrightArgs = ["playwright", "test", "tests/browser/customer-orders.acceptance.spec.ts", "tests/browser/marketing-push.acceptance.spec.ts"];
+    const playwrightArgs = ["playwright", "test", "tests/browser/customer-orders.acceptance.spec.ts", "tests/browser/marketing-push.acceptance.spec.ts", "tests/browser/dashboard-sheets.acceptance.spec.ts"];
     if (vendorEntitlementAcceptance) playwrightArgs.push("tests/browser/vendor-entitlements.acceptance.spec.ts");
     if (process.env.CUSTOMER_ORDERS_PLAYWRIGHT_GREP) playwrightArgs.push("--grep", process.env.CUSTOMER_ORDERS_PLAYWRIGHT_GREP);
     if (process.env.CUSTOMER_ORDERS_PLAYWRIGHT_PROJECT) playwrightArgs.push("--project", process.env.CUSTOMER_ORDERS_PLAYWRIGHT_PROJECT);
