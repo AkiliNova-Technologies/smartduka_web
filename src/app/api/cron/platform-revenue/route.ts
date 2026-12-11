@@ -11,7 +11,19 @@ import { PushDeliveryOutboxService } from "@/services/push-delivery-outbox";
 
 const noStore = { "Cache-Control": "no-store" };
 
+/**
+ * Vercel Cron calls GET; an external scheduler may call POST. Both run the same
+ * worker behind the shared secret.
+ */
+export async function GET(request: Request) {
+  return runWorker(request);
+}
+
 export async function POST(request: Request) {
+  return runWorker(request);
+}
+
+async function runWorker(request: Request) {
   // Authorize only the shared worker secret. Authorizing by session email let
   // any self-registered account with the worker's address run these jobs, while
   // the proxy rejected the real secret-only caller.
@@ -32,8 +44,6 @@ export async function POST(request: Request) {
       marketingNotifications: await MarketingNotificationService.advanceLifecycle(),
       push: await PushDeliveryOutboxService.run(),
     };
-    revalidateTag(cacheTags.marketplace.promotions, "max");
-    revalidateTag(cacheTags.marketplace.discovery, "max");
     return Response.json({ data }, { headers: noStore });
   } catch (error) {
     console.error("platform_revenue_worker_failed", {
@@ -43,5 +53,10 @@ export async function POST(request: Request) {
       { error: { code: "WORKER_FAILED", message: "Platform revenue worker failed." } },
       { status: 500, headers: noStore },
     );
+  } finally {
+    // Earlier jobs may have changed campaigns or publications even when a later
+    // job fails, so storefront caches are refreshed either way.
+    revalidateTag(cacheTags.marketplace.promotions, "max");
+    revalidateTag(cacheTags.marketplace.discovery, "max");
   }
 }

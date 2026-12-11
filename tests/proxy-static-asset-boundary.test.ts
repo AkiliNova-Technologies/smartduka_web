@@ -12,6 +12,11 @@ describe("proxy static asset boundary", () => {
       expect(isStaticAssetPath(path)).toBe(false);
   });
 
+  it("never exempts protected areas, whatever their extension", () => {
+    for (const path of ["/admin/users/anything.json", "/admin/report.txt", "/vendor/notes.md", "/checkout/receipt.html", "/admin.json"])
+      expect(isStaticAssetPath(path)).toBe(path === "/admin.json");
+  });
+
   it("never exempts API routes, whatever their extension", () => {
     for (const path of ["/api/admin/export.json", "/api/vendor/documents/profile/file.png", "/api/orders.txt"])
       expect(isStaticAssetPath(path)).toBe(false);

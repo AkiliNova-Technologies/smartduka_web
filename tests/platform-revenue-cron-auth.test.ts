@@ -34,7 +34,9 @@ vi.mock("@/services/push-delivery-outbox", () => ({
   PushDeliveryOutboxService: { run: jobs.push },
 }));
 
-import { POST } from "@/app/api/cron/platform-revenue/route";
+import fs from "node:fs";
+import path from "node:path";
+import { GET, POST } from "@/app/api/cron/platform-revenue/route";
 import { isSecretAuthenticatedCronPassThrough } from "@/proxy";
 
 const url = "https://mezora.test/api/cron/platform-revenue";
@@ -52,6 +54,7 @@ describe("platform revenue cron authorization", () => {
   beforeEach(() => {
     vi.stubEnv("CRON_SECRET", "platform-worker-secret");
     for (const job of allJobs()) job.mockReset().mockResolvedValue({ ok: true });
+    jobs.revalidateTag.mockReset();
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -103,12 +106,37 @@ describe("platform revenue cron authorization", () => {
     expect(JSON.stringify(await response.json())).not.toContain("leaked");
   });
 
+  it("refreshes storefront caches even when a later job fails", async () => {
+    // Campaigns may already have been activated when push delivery throws.
+    jobs.push.mockRejectedValue(new Error("push outage"));
+    const response = await POST(new Request(url, {
+      method: "POST",
+      headers: { authorization: "Bearer platform-worker-secret" },
+    }));
+    expect(response.status).toBe(500);
+    expect(jobs.revalidateTag).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs on Vercel Cron's GET with the same secret, and is scheduled", async () => {
+    const unauthorized = await GET(new Request(url));
+    expect(unauthorized.status).toBe(401);
+    for (const job of allJobs()) expect(job).not.toHaveBeenCalled();
+
+    const response = await GET(new Request(url, { headers: { authorization: "Bearer platform-worker-secret" } }));
+    expect(response.status).toBe(200);
+    for (const job of allJobs()) expect(job).toHaveBeenCalledTimes(1);
+
+    const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), "vercel.json"), "utf8")) as { crons: { path: string; schedule: string }[] };
+    expect(config.crons.map((cron) => cron.path)).toContain("/api/cron/platform-revenue");
+  });
+
   it("lets the secret-only scheduler reach the route through the proxy", () => {
-    expect(isSecretAuthenticatedCronPassThrough(
-      "POST",
-      "/api/cron/platform-revenue",
-      "Bearer platform-worker-secret",
-    )).toBe(true);
+    for (const method of ["GET", "POST"])
+      expect(isSecretAuthenticatedCronPassThrough(
+        method,
+        "/api/cron/platform-revenue",
+        "Bearer platform-worker-secret",
+      )).toBe(true);
     expect(isSecretAuthenticatedCronPassThrough(
       "POST",
       "/api/cron/platform-revenue",

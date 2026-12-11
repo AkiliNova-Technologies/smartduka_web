@@ -14,13 +14,18 @@ const BODY_AUTH_API_PREFIXES = ["/api/vendors"];
 
 const STATIC_FILE_PATTERN = /\.(?:js|mjs|css|map|json|txt|xml|html|md|webmanifest|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf)$/i;
 
+const isUnder = (pathname: string, prefix: string) =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
+
 /**
  * Public files and metadata routes skip session handling. A dot elsewhere in a
  * path (for example an id or slug segment) is not a reason to skip it, and an
- * API path never is.
+ * API path or a protected area never is, whatever its extension.
  */
 export function isStaticAssetPath(pathname: string): boolean {
-  return !pathname.startsWith("/api/") && STATIC_FILE_PATTERN.test(pathname);
+  if (["/api", ADMIN_PREFIX, VENDOR_PREFIX, CHECKOUT_PREFIX].some((prefix) => isUnder(pathname, prefix)))
+    return false;
+  return STATIC_FILE_PATTERN.test(pathname);
 }
 
 // Legacy API routes that are fully public — no auth required.
@@ -34,6 +39,7 @@ const PUBLIC_WEBHOOK_PATH = "/api/webhooks/pesapal";
 const SECRET_AUTHENTICATED_CRON_ROUTES = new Set([
   "GET /api/cron/push-delivery",
   "GET /api/cron/payment-reconciliation",
+  "GET /api/cron/platform-revenue",
   "POST /api/cron/platform-revenue",
   "POST /api/cron/test-data-storage-cleanup",
 ]);
