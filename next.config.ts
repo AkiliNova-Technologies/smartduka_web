@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    agentUpgrade: "security",
     // Next's CLI checker cannot parse otherwise-valid `tsc --showConfig`
     // output under the current Node 24 runner. The compiler API performs the
     // same production type check without weakening build safeguards.
