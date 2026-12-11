@@ -16,6 +16,7 @@ import { DataTableStatusFilter } from "@/components/data-table-status-filter";
 import { DataTableRowActions } from "@/components/data-table-row-actions";
 import { StatusBadge } from "@/components/marketplace/status-badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { PromotionSheet } from "@/components/vendor/marketing/promotion-sheet";
 import { useVendorMarketingList } from "@/hooks/use-vendor-marketing";
@@ -264,7 +265,7 @@ export default function VendorMarketingPage() {
           tone="warning"
         />
       </section>
-      <EntitlementSummary entitlement={entitlement} />
+      <EntitlementSummary entitlement={entitlement} loading={loading} />
       <PromotionSheet
         open={promotionOpen}
         onOpenChange={setPromotionOpen}
@@ -389,11 +390,18 @@ export default function VendorMarketingPage() {
           </p>
         </div>
         {loadError && (
-          <p
+          <div
             role="alert"
-            className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
-            {loadError}
-          </p>
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            <p>{loadError}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={loading}
+              onClick={() => void refresh()}>
+              Try again
+            </Button>
+          </div>
         )}
         <DataTableStatusFilter
           value={status}
@@ -452,14 +460,30 @@ export default function VendorMarketingPage() {
 }
 function EntitlementSummary({
   entitlement,
+  loading,
 }: {
   entitlement: VendorEntitlement | null;
+  loading: boolean;
 }) {
-  if (!entitlement)
+  if (!entitlement && loading)
     return (
-      // TODO: Replace with a skeleton loader or spinner component
+      <section
+        className="rounded-xl border bg-card p-4"
+        aria-busy="true"
+        aria-label="Loading subscription and promotional credit">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="mt-2 h-4 w-40" />
+        <Skeleton className="mt-4 h-4 w-28" />
+        <Skeleton className="mt-2 h-7 w-36" />
+        <Skeleton className="mt-2 h-3 w-56" />
+      </section>
+    );
+  if (!entitlement)
+    // The campaign-history alert reports the failure and offers a retry, so
+    // this card only explains why its figures are missing.
+    return (
       <section className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-        Loading entitlement…
+        Subscription and promotional credit details are unavailable right now.
       </section>
     );
   const title =

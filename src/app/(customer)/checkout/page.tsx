@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/ui/field-error";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { authHeaders } from "@/lib/providers/useProviderFetch";
 import { PriceDisplay } from "@/components/marketplace/price-display";
 
@@ -46,6 +47,8 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [shops, setShops] = useState<ShopFulfillment[]>([]);
+  const [fulfillmentStatus, setFulfillmentStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [fulfillmentAttempt, setFulfillmentAttempt] = useState(0);
   const [fulfillment, setFulfillment] = useState<Record<string, "DELIVERY" | "PICKUP">>({});
   const [selectedBranches, setSelectedBranches] = useState<Record<string, string>>({});
   const [branchAvailability, setBranchAvailability] = useState<Record<string, "AVAILABLE" | "INSUFFICIENT_STOCK" | "UNAVAILABLE" | "INACTIVE">>({});
@@ -74,8 +77,14 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!vendorIdKey) return;
+    // Abort superseded requests so an older response cannot overwrite the
+    // options for the basket the customer has now.
+    const controller = new AbortController();
     const params = new URLSearchParams(); vendorIdKey.split(",").forEach((vendorId) => params.append("vendorId", vendorId));
-    fetch(`/api/checkout/fulfillment?${params}`, { headers: authHeaders() }).then((response) => response.json()).then((body) => {
+    fetch(`/api/checkout/fulfillment?${params}`, { headers: authHeaders(), signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error(`Fulfilment options request failed (${response.status}).`);
+      return response.json();
+    }).then((body) => {
       const next = (body?.data?.shops ?? []) as ShopFulfillment[];
       setShops(next);
       setFulfillment((current) => Object.fromEntries(next.flatMap((shop) => { const method = current[shop.id] && shop.fulfillmentMethods.includes(current[shop.id]) ? current[shop.id] : shop.fulfillmentMethods.includes("DELIVERY") ? "DELIVERY" : shop.fulfillmentMethods.includes("PICKUP") ? "PICKUP" : null; return method ? [[shop.id, method]] : []; })) as Record<string, "DELIVERY" | "PICKUP">);
@@ -84,15 +93,26 @@ export default function CheckoutPage() {
         const eligible = shop.branches.filter((branch) => method === "DELIVERY" ? branch.deliveryEnabled : branch.pickupEnabled);
         return [shop.id, eligible.some((branch) => branch.id === current[shop.id]) ? current[shop.id] : (eligible.find((branch) => branch.isPrimary) ?? eligible[0])?.id ?? ""];
       })));
-    }).catch(() => setShops([]));
-  }, [vendorIdKey]);
+      setFulfillmentStatus("ready");
+    }).catch((error) => {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setShops([]);
+      setFulfillmentStatus("error");
+    });
+    return () => controller.abort();
+  }, [vendorIdKey, fulfillmentAttempt]);
 
   useEffect(() => {
     if (!cart.length) return;
     const controller = new AbortController();
     const grouped = [...new Set(cart.map((item) => item.vendorId))].map((vendorId) => ({ vendorId, method: fulfillment[vendorId], district: filledDistrict || undefined, items: cart.filter((item) => item.vendorId === vendorId).map(({ productId, variantId, quantity }) => ({ productId, variantId: variantId ?? null, quantity })) }));
-    fetch("/api/checkout/fulfillment", { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify({ shops: grouped }), signal: controller.signal })
-      .then((response) => response.json()).then((body) => {
+    // The district is typed, so wait for a pause before re-checking stock
+    // instead of sending one availability request per keystroke.
+    const timer = window.setTimeout(() => fetch("/api/checkout/fulfillment", { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify({ shops: grouped }), signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Branch availability request failed (${response.status}).`);
+        return response.json();
+      }).then((body) => {
         const statuses = Object.fromEntries((body?.data?.shops ?? []).flatMap((shop: { branches: Array<{ id: string; status: "AVAILABLE" | "INSUFFICIENT_STOCK" | "UNAVAILABLE" | "INACTIVE" }> }) => shop.branches.map((branch) => [branch.id, branch.status])));
         setBranchAvailability(statuses);
         setSelectedBranches((current) => Object.fromEntries(Object.entries(current).map(([vendorId, branchId]) => {
@@ -100,8 +120,11 @@ export default function CheckoutPage() {
           const replacement = shops.find((shop) => shop.id === vendorId)?.branches.find((branch) => statuses[branch.id] === "AVAILABLE");
           return [vendorId, replacement?.id ?? ""];
         })));
-      }).catch((error) => { if (error instanceof Error && error.name !== "AbortError") setBranchAvailability({}); });
-    return () => controller.abort();
+      }).catch((error) => { if (error instanceof Error && error.name !== "AbortError") setBranchAvailability({}); }), 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   // The serialized basket intentionally drives revalidation after any item or quantity change.
   // cart is represented by basketAvailabilityKey so equivalent provider array identities do not refetch.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +137,7 @@ export default function CheckoutPage() {
     if (!filledFullName.trim()) nextErrors.fullName = "Enter your full name.";
     if (!filledPhoneNumber.trim()) nextErrors.phoneNumber = "Enter a phone number.";
     if (hasDelivery && !address.trim()) nextErrors.address = "Enter a delivery address.";
-    if (shops.length !== vendorIds.length) nextErrors.fulfillment = "Fulfilment options are still loading. Please try again.";
+    if (shops.length !== vendorIds.length) nextErrors.fulfillment = fulfillmentStatus === "error" ? "We couldn't load how each shop delivers. Reload the options below and try again." : "Fulfilment options are still loading. Please try again.";
     if (shops.some((shop) => shop.fulfillmentMethods.length === 0)) nextErrors.fulfillment = "A shop in your cart has no active fulfilment location. Remove its items or contact the seller.";
     if (shops.some((shop) => shop.configurationMode === "BRANCH" && !selectedBranches[shop.id])) nextErrors.fulfillment = "No branch can currently fulfil every item from one location.";
     if (Object.keys(nextErrors).length) {
@@ -277,6 +300,17 @@ export default function CheckoutPage() {
           </section>
           <section className="mt-5 rounded-2xl border bg-card p-5 sm:p-6" aria-labelledby="fulfilment-options">
             <h2 id="fulfilment-options" className="text-lg font-semibold">How you’ll receive each order</h2>
+            {fulfillmentStatus === "loading" && shops.length === 0 && (
+              <div className="mt-4 space-y-3" aria-busy="true" aria-label="Loading delivery and pickup options">
+                {vendorIds.map((vendorId) => <Skeleton key={vendorId} className="h-28 rounded-xl" />)}
+              </div>
+            )}
+            {fulfillmentStatus === "error" && (
+              <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                <p className="text-destructive">We couldn&apos;t load delivery and pickup options.</p>
+                <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full" onClick={() => { setFulfillmentStatus("loading"); setFulfillmentAttempt((attempt) => attempt + 1); }}>Try again</Button>
+              </div>
+            )}
             <div className="mt-4 space-y-3">{shops.map((shop) => { const method = fulfillment[shop.id]; const eligibleBranches = shop.branches.filter((branch) => (method === "DELIVERY" ? branch.deliveryEnabled : branch.pickupEnabled) && branchAvailability[branch.id] !== "INACTIVE"); const branch = eligibleBranches.find((item) => item.id === selectedBranches[shop.id]) ?? eligibleBranches.find((item) => branchAvailability[item.id] === "AVAILABLE"); const fee = method === "PICKUP" ? 0 : branch?.deliveryFee ?? shop.deliveryFee; return <div key={shop.id} className="min-w-0 rounded-xl border p-4"><div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-medium">{shop.storeName}</p><span className="shrink-0 text-xs text-muted-foreground">{method === "PICKUP" ? "No delivery fee" : `UGX ${fee.toLocaleString()}`}</span></div><div className="mt-3 flex flex-wrap gap-2">{shop.fulfillmentMethods.map((option) => <Button key={option} type="button" size="sm" variant={method === option ? "default" : "outline"} className="min-h-11 rounded-full" onClick={() => { setFulfillment((current) => ({ ...current, [shop.id]: option })); const eligible = shop.branches.filter((item) => (option === "DELIVERY" ? item.deliveryEnabled : item.pickupEnabled) && branchAvailability[item.id] === "AVAILABLE"); setSelectedBranches((current) => ({ ...current, [shop.id]: (eligible.find((item) => item.isPrimary) ?? eligible[0])?.id ?? "" })); }}>{option === "DELIVERY" ? <Truck className="mr-1.5 size-3.5" /> : <MapPin className="mr-1.5 size-3.5" />}{option === "DELIVERY" ? "Delivery" : "Pickup"}</Button>)}</div>{eligibleBranches.length > 0 && <div className="mt-3"><Label htmlFor={`branch-${shop.id}`}>{method === "PICKUP" ? "Pickup location" : "Dispatch location"}</Label><select id={`branch-${shop.id}`} className="mt-1 h-11 w-full rounded-xl border bg-background px-3 text-sm" value={selectedBranches[shop.id] ?? ""} onChange={(event) => setSelectedBranches((current) => ({ ...current, [shop.id]: event.target.value }))}><option value="">Select a location</option>{eligibleBranches.map((item) => <option key={item.id} value={item.id} disabled={branchAvailability[item.id] !== "AVAILABLE"}>{item.name}{branchAvailability[item.id] !== "AVAILABLE" ? " — unavailable for this basket" : ""}</option>)}</select></div>}{shop.configurationMode === "BRANCH" && !branch && <p className="mt-3 text-xs text-destructive">No single location has every item in your basket.</p>}{method === "PICKUP" && branch && <p className="mt-3 break-words text-xs text-muted-foreground"><span className="font-medium text-foreground">Collect from:</span> {branch.addressLine ?? shop.pickupLocation}{branch.pickupInstructions ? ` · ${branch.pickupInstructions}` : shop.pickupInstructions ? ` · ${shop.pickupInstructions}` : ""}</p>}{method === "DELIVERY" && (branch?.deliveryEstimate ?? shop.deliveryEstimate) && <p className="mt-3 break-words text-xs text-muted-foreground">Estimated delivery: {branch?.deliveryEstimate ?? shop.deliveryEstimate}</p>}{shop.returnPolicy && <p className="mt-3 break-words text-xs text-muted-foreground">Returns: {shop.returnWindowDays} days · {shop.acceptsExchanges ? "Exchanges available" : "Refund/return policy applies"}</p>}</div>})}</div>
             {errors.fulfillment && <FieldError id="fulfilment-error">{errors.fulfillment}</FieldError>}
           </section>
